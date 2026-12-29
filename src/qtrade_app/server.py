@@ -13,6 +13,7 @@ from qtrade_agent import (
     AgentSpec,
     ModelAgent,
     ModelPrice,
+    ModelSpec,
     SkillRegistry,
     Tool,
     build_agent,
@@ -91,13 +92,35 @@ def build_app(
     console_dir: Path | None = None,
 ):
     load_dotenv()
+    directory = agents_dir or (ROOT / "agents")
+    tool_pool = build_tool_pool()
+    skill_registry = (
+        SkillRegistry.discover(ROOT / "skills")
+        if (ROOT / "skills").is_dir()
+        else SkillRegistry()
+    )
     raw_only = os.environ.get("QTRADE_AGENTS", "").strip()
     only = {name.strip() for name in raw_only.split(",") if name.strip()} if raw_only else None
-    agents = discover_agents(agents_dir, only=only)
+    agents = discover_agents(directory, tools=tool_pool, skills=skill_registry, only=only)
     if not agents:
         raise SystemExit(
             "未加载到任何可用角色。请检查 agents/*/agent.yaml 及 .env 中的模型 API Key 配置。"
         )
+    default_model = next(
+        (
+            a.spec.model
+            for a in agents.values()
+            if a.spec.model.provider in ("openai", "openai_compatible")
+        ),
+        ModelSpec(
+            provider="openai",
+            name="deepseek-chat",
+            base_url="https://api.deepseek.com/v1",
+            api_key_env="DEEPSEEK_API_KEY",
+            temperature=0.3,
+            max_output_tokens=2048,
+        ),
+    )
     api_key = os.environ.get("QTRADE_API_KEY", "qtrade-local-dev-key")
     dist = console_dir or (ROOT / "console/dist")
     mounted_console = dist if dist.is_dir() else None
@@ -108,4 +131,9 @@ def build_app(
         api_key=api_key,
         console_dir=mounted_console,
         prices=DEFAULT_PRICES,
+        agents_dir=directory,
+        tool_pool=tool_pool,
+        skill_registry=skill_registry,
+        default_model=default_model,
+        suggested_models=("deepseek-chat", "deepseek-reasoner"),
     )

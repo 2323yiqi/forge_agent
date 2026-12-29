@@ -358,7 +358,8 @@ class Runs:
 
 class AgentRuntime:
     def __init__(self, repo, graph, agents, settings, governance, prices):
-        self.agents = MappingProxyType(dict(agents))
+        self._agents = dict(agents)
+        self.agents = MappingProxyType(self._agents)
         self.settings = settings
         self.graph = graph
         self.repo = repo
@@ -375,6 +376,21 @@ class AgentRuntime:
         self.steps = Steps(repo)
         self.attempts = Attempts(repo)
         self.evaluations = Evaluations(self)
+
+    def register_agent(self, name: str, agent: Agent | ModelAgent) -> None:
+        if name in self._agents:
+            raise ValueError(f"Agent already exists: {name}")
+        self._agents[name] = agent
+
+    def update_agent(self, name: str, agent: Agent | ModelAgent) -> None:
+        if name not in self._agents:
+            raise KeyError(name)
+        self._agents[name] = agent
+
+    def unregister_agent(self, name: str) -> None:
+        if name not in self._agents:
+            raise KeyError(name)
+        del self._agents[name]
 
     @classmethod
     @asynccontextmanager

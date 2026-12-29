@@ -8,12 +8,14 @@ import {
   ChevronRight,
   Copy,
   CornerDownRight,
+  Pencil,
   Play,
   Plus,
   Power,
   RotateCcw,
   Search,
   Square,
+  Trash2,
   X,
 } from "lucide-react";
 import {
@@ -29,6 +31,8 @@ import {
   useData,
   useOp,
   type Activity,
+  type AgentConfig,
+  type AgentOptions,
   type Log,
   type Run,
   type Task,
@@ -144,10 +148,209 @@ export function Tasks() {
     </>
   );
 }
+function AgentFormModal({
+  options,
+  editName,
+  close,
+}: {
+  options: AgentOptions;
+  editName?: string;
+  close: () => void;
+}) {
+  const isEdit = Boolean(editName);
+  const { act, busy } = useOp();
+  const existing = useData<AgentConfig>(
+    editName ? "agents/" + enc(editName) + "/config" : "",
+  );
+  const [initialized, setInitialized] = useState(!isEdit);
+  const [name, setName] = useState(editName || "");
+  const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [modelName, setModelName] = useState(
+    options.default_model || options.models[0] || "",
+  );
+  const [temperature, setTemperature] = useState("0.3");
+  const [selectedTools, setSelectedTools] = useState<string[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (isEdit && existing.data && !initialized) {
+      setName(existing.data.name);
+      setDescription(existing.data.description);
+      setInstructions(existing.data.instructions);
+      setModelName(existing.data.model_name || options.default_model || "");
+      setTemperature(
+        existing.data.temperature !== null
+          ? String(existing.data.temperature)
+          : "",
+      );
+      setSelectedTools(existing.data.tools);
+      setSelectedSkills(existing.data.skills);
+      setInitialized(true);
+    }
+  }, [isEdit, existing.data, initialized, options.default_model]);
+
+  const toggle = (
+    list: string[],
+    setList: (v: string[]) => void,
+    item: string,
+  ) =>
+    setList(
+      list.includes(item) ? list.filter((x) => x !== item) : [...list, item],
+    );
+
+  const validName = /^[a-zA-Z0-9_-]{1,64}$/.test(name.trim());
+  const canSubmit =
+    initialized && validName && instructions.trim().length > 0 && !busy;
+
+  return (
+    <Modal title={isEdit ? "编辑数字员工 · " + editName : "新建数字员工"} close={close}>
+      {isEdit && !initialized ? (
+        <p className="muted">正在加载角色配置...</p>
+      ) : (
+        <div className="stack gap-3">
+          {!isEdit && (
+            <label className="stack gap-1">
+              <span className="tiny">
+                角色标识（仅字母、数字、下划线、连字符）
+              </span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="例如 finance_reviewer 或 hr_recruiter"
+              />
+            </label>
+          )}
+          <label className="stack gap-1">
+            <span className="tiny">角色描述</span>
+            <input
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="例如 财务报销初审数字员工"
+            />
+          </label>
+          <div className="row gap-3">
+            <label className="stack gap-1 flex-1">
+              <span className="tiny">
+                模型（共用后端 {options.default_provider || "openai"} 凭据）
+              </span>
+              <input
+                list="qtrade-model-choices"
+                value={modelName}
+                onChange={(e) => setModelName(e.target.value)}
+                placeholder="例如 deepseek-chat"
+              />
+              <datalist id="qtrade-model-choices">
+                {options.models.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </label>
+            <label className="stack gap-1 w-28">
+              <span className="tiny">温度 (0~2)</span>
+              <input
+                type="number"
+                min="0"
+                max="2"
+                step="0.1"
+                value={temperature}
+                onChange={(e) => setTemperature(e.target.value)}
+              />
+            </label>
+          </div>
+          <label className="stack gap-1">
+            <span className="tiny">岗位职责与系统指令 (instructions.md)</span>
+            <textarea
+              rows={6}
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              placeholder="描述该数字员工的职责边界、核查步骤、输出格式与注意事项..."
+            />
+          </label>
+          {options.tools.length > 0 && (
+            <div className="stack gap-1">
+              <span className="tiny">允许调用的工具</span>
+              <div className="stack gap-1 max-h-36 overflow-y-auto panel pad">
+                {options.tools.map((t) => (
+                  <label className="row gap-2 cursor-pointer" key={t.name}>
+                    <input
+                      type="checkbox"
+                      checked={selectedTools.includes(t.name)}
+                      onChange={() =>
+                        toggle(selectedTools, setSelectedTools, t.name)
+                      }
+                    />
+                    <code>{t.name}</code>
+                    <span className="muted tiny truncate">{t.description}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          {options.skills.length > 0 && (
+            <div className="stack gap-1">
+              <span className="tiny">挂载岗位技能 (Skills)</span>
+              <div className="row gap-3 flex-wrap">
+                {options.skills.map((s) => (
+                  <label className="row gap-1 cursor-pointer" key={s}>
+                    <input
+                      type="checkbox"
+                      checked={selectedSkills.includes(s)}
+                      onChange={() =>
+                        toggle(selectedSkills, setSelectedSkills, s)
+                      }
+                    />
+                    <code>{s}</code>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="actions pt-2">
+            <Button onClick={close}>取消</Button>
+            <Button
+              variant="primary"
+              disabled={!canSubmit}
+              onClick={() =>
+                act(async () => {
+                  const parsedTemp = Number.parseFloat(temperature);
+                  const payload = {
+                    description: description.trim(),
+                    instructions: instructions.trim(),
+                    model_name: modelName.trim() || null,
+                    temperature: Number.isNaN(parsedTemp) ? null : parsedTemp,
+                    tools: selectedTools,
+                    skills: selectedSkills,
+                  };
+                  if (isEdit && editName) {
+                    await api("agents/" + enc(editName), "PUT", payload);
+                  } else {
+                    await api("agents", "POST", {
+                      name: name.trim(),
+                      ...payload,
+                    });
+                  }
+                  close();
+                })
+              }
+            >
+              {isEdit ? "保存修改" : "创建并启用"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 export function Agents({ id }: { id: string }) {
   const { agents, newTask } = useApp();
   const [change, set] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState("");
+  const [deleting, setDeleting] = useState("");
   const { act, busy } = useOp();
+  const options = useData<AgentOptions>("agent-options").data;
   const selected = agents.find((a) => a.name === change);
   return (
     <>
@@ -156,6 +359,16 @@ export function Agents({ id }: { id: string }) {
           {agents.length} 个角色 · {agents.filter((a) => a.can_start).length}{" "}
           个可用入口
         </span>
+        {options?.enabled && (
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => setCreating(true)}
+          >
+            <Plus />
+            新建数字员工
+          </Button>
+        )}
       </Heading>
       <div className="cards">
         {agents
@@ -183,11 +396,19 @@ export function Agents({ id }: { id: string }) {
                   ? a.tools.map((t) => <code key={t}>{t}</code>)
                   : "—"}
               </div>
-              <div className="row gap-2 flex-wrap">
-                <span className="muted">下属</span>
-                {a.subagents.join("、") || "—"}
-              </div>
               <div className="actions mt-auto">
+                {options?.enabled && a.provider && (
+                  <>
+                    <Button size="sm" onClick={() => setEditing(a.name)}>
+                      <Pencil />
+                      编辑
+                    </Button>
+                    <Button size="sm" onClick={() => setDeleting(a.name)}>
+                      <Trash2 />
+                      删除
+                    </Button>
+                  </>
+                )}
                 {a.entrypoint && (
                   <Button size="sm" onClick={() => set(a.name)}>
                     <Power />
@@ -238,6 +459,39 @@ export function Agents({ id }: { id: string }) {
               }
             >
               确认
+            </Button>
+          </div>
+        </Modal>
+      )}
+      {creating && options?.enabled && (
+        <AgentFormModal options={options} close={() => setCreating(false)} />
+      )}
+      {editing && options?.enabled && (
+        <AgentFormModal
+          options={options}
+          editName={editing}
+          close={() => setEditing("")}
+        />
+      )}
+      {deleting && (
+        <Modal title={"删除数字员工 · " + deleting} close={() => setDeleting("")}>
+          <p className="muted">
+            将永久移除角色 <code>{deleting}</code>{" "}
+            的配置目录（历史运行记录仍保留）。若该角色存在进行中或待审批任务，需先处理完成后再删除。
+          </p>
+          <div className="actions pt-4">
+            <Button onClick={() => setDeleting("")}>取消</Button>
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() =>
+                act(async () => {
+                  await api("agents/" + enc(deleting), "DELETE");
+                  setDeleting("");
+                })
+              }
+            >
+              确认删除
             </Button>
           </div>
         </Modal>

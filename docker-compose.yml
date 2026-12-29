@@ -1,0 +1,23 @@
+services:
+  qtrade:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: qtrade-agent:local
+    container_name: qtrade-agent
+    restart: unless-stopped
+    ports:
+      - "${QTRADE_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      QTRADE_HOST: "0.0.0.0"
+      QTRADE_PORT: "8000"
+      QTRADE_DATA_DIR: "/data"
+    volumes:
+      - qtrade_data:/data
+      - ./agents:/app/agents
+      - ./skills:/app/skills:ro
+
+volumes:
+  qtrade_data:

@@ -13,6 +13,25 @@ export type Agent = {
   can_start: boolean;
   entrypoint: boolean;
 };
+export type AgentOptions = {
+  enabled: boolean;
+  tools: { name: string; description: string }[];
+  skills: string[];
+  default_provider: string | null;
+  default_model: string | null;
+  models: string[];
+};
+export type AgentConfig = {
+  name: string;
+  version: string;
+  description: string;
+  instructions: string;
+  model_name: string | null;
+  temperature: number | null;
+  max_output_tokens: number;
+  tools: string[];
+  skills: string[];
+};
 export type Workspace = { id: string; name: string };
 export type Task = {
   evaluation_id: string | null;

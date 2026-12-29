@@ -2,12 +2,15 @@
 
 import asyncio
 import logging
+import shutil
+from collections.abc import Mapping
 from contextlib import asynccontextmanager
 from importlib.metadata import version
 from pathlib import Path
 from secrets import compare_digest
 from typing import Annotated
 
+import yaml
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -15,27 +18,35 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from sse_starlette import EventSourceResponse
 
-from qtrade_agent.agents.factory import ModelAgent
+from qtrade_agent.agents.factory import ModelAgent, build_agent
+from qtrade_agent.agents.spec import AgentSpec, ContextSpec
 from qtrade_agent.domain.models import AgentEvent, Run, RunStatus, Task
-from qtrade_agent.engine.contracts import Agent, Settings
+from qtrade_agent.engine.contracts import Agent, Settings, Tool
 from qtrade_agent.governance.policy import Governance
 from qtrade_agent.kernel.lifecycle.transitions import LifecycleError
 from qtrade_agent.kernel.runtime import AgentRuntime
+from qtrade_agent.models.base import ModelProvider, ModelSpec
 from qtrade_agent.observability.models import Metrics, ModelPrice, Trace, UsageReport
 from qtrade_agent.observability.prometheus import render
 from qtrade_agent.orchestration.contracts import AgentMessage
 from qtrade_agent.service.contracts import (
+    AgentConfigView,
     AgentInfo,
+    AgentOptions,
     Approval,
     Availability,
+    CreateAgent,
     CreateTask,
     Limit,
     Offset,
     Receipt,
     RunView,
+    ToolOption,
+    UpdateAgent,
 )
 from qtrade_agent.service.evaluations import evaluation_router
 from qtrade_agent.service.resources import Runtime, router
+from qtrade_agent.skills.registry import SkillRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +61,12 @@ def create_app(
     settings: Settings | None = None,
     governance: Governance | None = None,
     prices: dict[tuple[str, str], ModelPrice] | None = None,
+    agents_dir: str | Path | None = None,
+    tool_pool: Mapping[str, Tool] | None = None,
+    skill_registry: SkillRegistry | None = None,
+    default_model: ModelSpec | None = None,
+    providers: Mapping[str, ModelProvider] | None = None,
+    suggested_models: tuple[str, ...] = (),
 ) -> FastAPI:
     """Mount pre-bound roles. By default only roles without parents are public entry points."""
     if not api_key or not api_key.isascii() or not api_key.isprintable() or " " in api_key:
@@ -133,6 +150,209 @@ def create_app(
             entrypoint=name in allowed,
             can_start=name in allowed and not rt.repo.http_paused(name),
         )
+
+    @api.get("/agent-options")
+    async def agent_options() -> AgentOptions:
+        if agents_dir is None or default_model is None:
+            return AgentOptions(
+                enabled=False,
+                tools=[],
+                skills=[],
+                default_provider=None,
+                default_model=None,
+                models=[],
+            )
+        pool = tool_pool or {}
+        skills = sorted(item.name for item in skill_registry.catalog()) if skill_registry else []
+        models = list(dict.fromkeys([default_model.name, *suggested_models]))
+        return AgentOptions(
+            enabled=True,
+            tools=[
+                ToolOption(name=name, description=tool.description or "")
+                for name, tool in sorted(pool.items())
+            ],
+            skills=skills,
+            default_provider=default_model.provider,
+            default_model=default_model.name,
+            models=models,
+        )
+
+    def _bump_version(current: str) -> str:
+        parts = current.split(".")
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            return f"{parts[0]}.{int(parts[1]) + 1}"
+        if current.isdigit():
+            return str(int(current) + 1)
+        return f"{current}.1"
+
+    def _has_active_runs(rt: Runtime, name: str) -> bool:
+        active = {
+            RunStatus.QUEUED,
+            RunStatus.RUNNING,
+            RunStatus.WAITING,
+            RunStatus.CANCELLING,
+        }
+        for run in rt.repo.runs(limit=500, offset=0):
+            if run.status in active and rt.repo.get(Task, run.task_id).agent == name:
+                return True
+        return False
+
+    def _write_agent_files(target_dir: Path, spec: AgentSpec) -> None:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        (target_dir / "instructions.md").write_text(spec.instructions + "\n", encoding="utf-8")
+        yaml_payload: dict = {
+            "name": spec.name,
+            "version": spec.version,
+            "description": spec.description,
+            "instructions": "instructions.md",
+            "model": spec.model.model_dump(mode="json"),
+            "tools": list(spec.tools),
+            "context": {
+                "max_tokens": spec.context.max_tokens,
+                "history_turns": spec.context.history_turns,
+                "tool_rounds": spec.context.tool_rounds,
+            },
+        }
+        if spec.skills:
+            yaml_payload["skills"] = list(spec.skills)
+        (target_dir / "agent.yaml").write_text(
+            yaml.safe_dump(yaml_payload, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+
+    @api.post("/agents", status_code=201)
+    async def create_agent_role(body: CreateAgent, rt: Runtime) -> AgentInfo:
+        if agents_dir is None or default_model is None:
+            raise PermissionError
+        if body.name in agents:
+            raise LifecycleError(f"Agent already exists: {body.name}")
+        root = Path(agents_dir).resolve()
+        target_dir = (root / body.name).resolve()
+        if target_dir.parent != root:
+            raise ValueError("Invalid agent name")
+        if target_dir.exists():
+            raise LifecycleError(f"Agent directory already exists: {body.name}")
+        model_data = default_model.model_dump(mode="json")
+        if body.model_name:
+            model_data["name"] = body.model_name.strip()
+        if body.temperature is not None:
+            model_data["temperature"] = body.temperature
+        model_data["max_output_tokens"] = body.max_output_tokens
+        model = ModelSpec.model_validate(model_data)
+        max_tokens = max(16384, model.max_output_tokens * 2)
+        context = ContextSpec(max_tokens=max_tokens, history_turns=6, tool_rounds=6)
+        spec = AgentSpec(
+            name=body.name,
+            version="1.0",
+            description=body.description.strip(),
+            instructions=body.instructions.strip(),
+            model=model,
+            tools=body.tools,
+            skills=body.skills,
+            context=context,
+        )
+        new_agent = build_agent(
+            spec,
+            providers=providers,
+            tools=tool_pool or {},
+            skills=skill_registry or SkillRegistry(),
+        )
+        _write_agent_files(target_dir, spec)
+        agents[spec.name] = new_agent
+        rt.register_agent(spec.name, new_agent)
+        if spec.name not in policy.deny_agents:
+            allowed.add(spec.name)
+        return describe(rt, spec.name)
+
+    @api.get("/agents/{name}/config")
+    async def get_agent_config(name: str) -> AgentConfigView:
+        if name not in agents:
+            raise KeyError(name)
+        agent = agents[name]
+        if not isinstance(agent, ModelAgent):
+            raise PermissionError
+        spec = agent.spec
+        return AgentConfigView(
+            name=spec.name,
+            version=spec.version,
+            description=spec.description,
+            instructions=spec.instructions,
+            model_name=spec.model.name,
+            temperature=spec.model.temperature,
+            max_output_tokens=spec.model.max_output_tokens,
+            tools=list(spec.tools),
+            skills=list(spec.skills),
+        )
+
+    @api.put("/agents/{name}")
+    async def update_agent_role(name: str, body: UpdateAgent, rt: Runtime) -> AgentInfo:
+        if agents_dir is None or default_model is None:
+            raise PermissionError
+        if name not in agents:
+            raise KeyError(name)
+        existing = agents[name]
+        if not isinstance(existing, ModelAgent):
+            raise PermissionError
+        if _has_active_runs(rt, name):
+            raise LifecycleError(f"Agent has active runs and cannot be modified: {name}")
+        root = Path(agents_dir).resolve()
+        target_dir = (root / name).resolve()
+        if target_dir.parent != root:
+            raise ValueError("Invalid agent name")
+        model_data = existing.spec.model.model_dump(mode="json")
+        if body.model_name:
+            model_data["name"] = body.model_name.strip()
+        if body.temperature is not None:
+            model_data["temperature"] = body.temperature
+        else:
+            model_data.pop("temperature", None)
+        model_data["max_output_tokens"] = body.max_output_tokens
+        model = ModelSpec.model_validate(model_data)
+        max_tokens = max(existing.spec.context.max_tokens, model.max_output_tokens * 2)
+        context = ContextSpec(
+            max_tokens=max_tokens,
+            memory_items=existing.spec.context.memory_items,
+            history_turns=existing.spec.context.history_turns,
+            tool_rounds=existing.spec.context.tool_rounds,
+        )
+        spec = AgentSpec(
+            name=name,
+            version=_bump_version(existing.spec.version),
+            description=body.description.strip(),
+            instructions=body.instructions.strip(),
+            model=model,
+            tools=body.tools,
+            skills=body.skills,
+            context=context,
+        )
+        updated_agent = build_agent(
+            spec,
+            providers=providers,
+            tools=tool_pool or {},
+            skills=skill_registry or SkillRegistry(),
+        )
+        _write_agent_files(target_dir, spec)
+        agents[name] = updated_agent
+        rt.update_agent(name, updated_agent)
+        return describe(rt, name)
+
+    @api.delete("/agents/{name}", status_code=204)
+    async def delete_agent_role(name: str, rt: Runtime):
+        if agents_dir is None or default_model is None:
+            raise PermissionError
+        if name not in agents:
+            raise KeyError(name)
+        if _has_active_runs(rt, name):
+            raise LifecycleError(f"Agent has active runs and cannot be deleted: {name}")
+        root = Path(agents_dir).resolve()
+        target_dir = (root / name).resolve()
+        if target_dir.parent != root:
+            raise ValueError("Invalid agent name")
+        del agents[name]
+        allowed.discard(name)
+        rt.unregister_agent(name)
+        if target_dir.exists() and target_dir.is_dir():
+            shutil.rmtree(target_dir)
 
     @api.get("/agents")
     async def list_agents(rt: Runtime) -> list[AgentInfo]:

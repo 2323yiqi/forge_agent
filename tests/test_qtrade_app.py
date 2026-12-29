@@ -1,5 +1,12 @@
+import asyncio
+from contextlib import AsyncExitStack
+from pathlib import Path
+
+import httpx
 import pytest
 
+from qtrade_agent import Decision, ModelResponse, ModelSpec, SkillRegistry
+from qtrade_agent.service import create_app
 from qtrade_app import build_tool_pool, discover_agents
 from qtrade_app.tools.ashare import _parse_quote_line, normalize_symbol
 
@@ -68,3 +75,122 @@ def test_discover_agents_skips_unconfigured_and_loads_ready(tmp_path, monkeypatc
     loaded = discover_agents(tmp_path, tools=build_tool_pool())
     assert list(loaded) == ["alpha"]
     assert "get_market_overview" in loaded["alpha"].tools
+
+
+async def test_dynamic_agent_creation_api(tmp_path):
+    class StubProvider:
+        async def generate(self, request):
+            return ModelResponse(decision=Decision(answer="已收到报销单并完成初审"))
+
+    agents_dir = tmp_path / "agents"
+    agents_dir.mkdir()
+    app = create_app(
+        tmp_path / "data",
+        {},
+        api_key="test-token",
+        agents_dir=agents_dir,
+        tool_pool=build_tool_pool(),
+        skill_registry=SkillRegistry.discover(Path(__file__).parents[1] / "skills"),
+        default_model=ModelSpec(provider="stub", name="deepseek-chat"),
+        providers={"stub": StubProvider()},
+        suggested_models=("deepseek-chat", "deepseek-reasoner"),
+    )
+    headers = {"Authorization": "Bearer test-token"}
+    async with AsyncExitStack() as stack:
+        await stack.enter_async_context(app.router.lifespan_context(app))
+        client = await stack.enter_async_context(
+            httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+        )
+        opts = (await client.get("/v1/agent-options", headers=headers)).json()
+        assert opts["enabled"] is True
+        assert opts["default_model"] == "deepseek-chat"
+        assert any(t["name"] == "get_market_overview" for t in opts["tools"])
+
+        created = await client.post(
+            "/v1/agents",
+            headers=headers,
+            json={
+                "name": "finance_reviewer",
+                "description": "财务报销初审数字员工",
+                "instructions": "负责核查报销单据合规性。",
+                "model_name": "deepseek-reasoner",
+                "temperature": 0.2,
+                "tools": ["get_market_overview"],
+            },
+        )
+        assert created.status_code == 201, created.text
+        info = created.json()
+        assert info["name"] == "finance_reviewer"
+        assert info["model"] == "deepseek-reasoner"
+        assert info["can_start"] is True
+        assert (agents_dir / "finance_reviewer" / "agent.yaml").is_file()
+        assert (agents_dir / "finance_reviewer" / "instructions.md").is_file()
+
+        dup = await client.post(
+            "/v1/agents",
+            headers=headers,
+            json={"name": "finance_reviewer", "instructions": "dup"},
+        )
+        assert dup.status_code == 409
+
+        task = (
+            await client.post(
+                "/v1/tasks",
+                headers=headers,
+                json={"agent": "finance_reviewer", "input": "审核报销单 EXP-1"},
+            )
+        ).json()
+        run = (
+            await client.post(f"/v1/tasks/{task['id']}/runs", headers=headers)
+        ).json()
+        for _ in range(100):
+            state = (await client.get(f"/v1/runs/{run['id']}", headers=headers)).json()
+            if state["status"] == "succeeded":
+                break
+            await asyncio.sleep(0.02)
+        assert state["status"] == "succeeded"
+        assert "初审" in state["output"]
+
+        cfg = (await client.get("/v1/agents/finance_reviewer/config", headers=headers)).json()
+        assert cfg["name"] == "finance_reviewer"
+        assert cfg["tools"] == ["get_market_overview"]
+        assert "报销单据" in cfg["instructions"]
+
+        updated = await client.put(
+            "/v1/agents/finance_reviewer",
+            headers=headers,
+            json={
+                "description": "财务报销初审数字员工（已更新）",
+                "instructions": "严格核查发票真伪与预算。",
+                "model_name": "deepseek-chat",
+                "temperature": 0.1,
+                "tools": ["finance__get_claim"],
+            },
+        )
+        assert updated.status_code == 200, updated.text
+        uinfo = updated.json()
+        assert uinfo["version"] == "1.1"
+        assert uinfo["description"] == "财务报销初审数字员工（已更新）"
+        assert uinfo["tools"] == ["finance__get_claim"]
+        assert "严格核查发票真伪" in (agents_dir / "finance_reviewer" / "instructions.md").read_text(
+            encoding="utf-8"
+        )
+
+        deleted = await client.delete("/v1/agents/finance_reviewer", headers=headers)
+        assert deleted.status_code == 204
+        assert not (agents_dir / "finance_reviewer").exists()
+        assert (await client.get("/v1/agents/finance_reviewer", headers=headers)).status_code == 404
+
+
+def test_builtin_finance_and_hr_digital_employees(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-test-key")
+    root = Path(__file__).parents[1]
+    skills = SkillRegistry.discover(root / "skills")
+    loaded = discover_agents(root / "agents", tools=build_tool_pool(), skills=skills)
+    assert "finance_reviewer" in loaded
+    assert "hr_recruiter" in loaded
+    assert loaded["finance_reviewer"].tools["finance__approve_and_pay"].write is True
+    assert loaded["hr_recruiter"].tools["hr__send_interview_invite"].write is True
+    assert loaded["hr_recruiter"].tools["hr__tag_candidate"].write is False
+    assert "reimbursement-policy" in loaded["finance_reviewer"].skills
+    assert "jd-screening-rubric" in loaded["hr_recruiter"].skills

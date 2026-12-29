@@ -50,6 +50,53 @@ class AgentInfo(BaseModel):
     can_start: bool
 
 
+class ToolOption(BaseModel):
+    name: str
+    description: str
+
+
+class AgentOptions(BaseModel):
+    enabled: bool
+    tools: list[ToolOption]
+    skills: list[str]
+    default_provider: str | None
+    default_model: str | None
+    models: list[str]
+
+
+class CreateAgent(Command):
+    name: Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
+    description: str = ""
+    instructions: NonBlank
+    model_name: NonBlank | None = None
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_output_tokens: int = Field(default=2048, gt=0, le=16384)
+    tools: tuple[Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")], ...] = ()
+    skills: tuple[Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")], ...] = ()
+
+
+class UpdateAgent(Command):
+    description: str = ""
+    instructions: NonBlank
+    model_name: NonBlank | None = None
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    max_output_tokens: int = Field(default=2048, gt=0, le=16384)
+    tools: tuple[Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")], ...] = ()
+    skills: tuple[Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")], ...] = ()
+
+
+class AgentConfigView(BaseModel):
+    name: str
+    version: str
+    description: str
+    instructions: str
+    model_name: str | None
+    temperature: float | None
+    max_output_tokens: int
+    tools: list[str]
+    skills: list[str]
+
+
 class RunView(RunSpan):
     output: str | None
     error: str | None

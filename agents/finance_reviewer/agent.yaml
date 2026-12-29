@@ -1,0 +1,22 @@
+name: finance_reviewer
+version: "1.0"
+description: 财务报销初审数字员工（自动核验发票、预算与制度合规，高危打款/驳回走人工审批）
+instructions: instructions.md
+model:
+  provider: openai
+  name: deepseek-chat
+  base_url: https://api.deepseek.com/v1
+  api_key_env: DEEPSEEK_API_KEY
+  temperature: 0.2
+  max_output_tokens: 2048
+skills:
+  - reimbursement-policy
+tools:
+  - finance__get_claim
+  - finance__verify_invoice
+  - finance__get_dept_budget
+  - finance__approve_and_pay
+context:
+  max_tokens: 16384
+  history_turns: 6
+  tool_rounds: 8

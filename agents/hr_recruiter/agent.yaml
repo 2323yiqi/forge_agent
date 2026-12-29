@@ -1,0 +1,23 @@
+name: hr_recruiter
+version: "1.0"
+description: 人力资源招聘数字员工（简历初筛、人才库查重、打标签、查面试官档期并发起约面审批）
+instructions: instructions.md
+model:
+  provider: openai
+  name: deepseek-chat
+  base_url: https://api.deepseek.com/v1
+  api_key_env: DEEPSEEK_API_KEY
+  temperature: 0.2
+  max_output_tokens: 2048
+skills:
+  - jd-screening-rubric
+tools:
+  - hr__get_resume
+  - hr__check_talent_pool
+  - hr__find_free_slots
+  - hr__tag_candidate
+  - hr__send_interview_invite
+context:
+  max_tokens: 16384
+  history_turns: 6
+  tool_rounds: 8
