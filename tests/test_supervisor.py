@@ -4,7 +4,7 @@ import sys
 
 import pytest
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentRuntime,
@@ -299,7 +299,7 @@ permissions:
 async def test_recovery_reuses_existing_child(tmp_path):
     script = """
 import asyncio,os,sys
-from qtrade_agent import Action, Agent, AgentRuntime,Decision,Tool
+from forge_agent import Action, Agent, AgentRuntime,Decision,Tool
 
 async def delegate(q,obs):
     return Decision(actions=[Action.delegate("reader","read")])

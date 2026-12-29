@@ -17,7 +17,7 @@ def lookup(symbol: Literal["A", "B"]) -> dict[str, int | str]:
 def save(note: str, ctx: Context) -> dict[str, int | str]:
     """模拟返回写入回执，不保存到磁盘。"""
     meta = ctx.request_context.meta
-    return {"saved": note, "id": meta.model_dump().get("qtrade/operation_id") if meta else None}
+    return {"saved": note, "id": meta.model_dump().get("forge/operation_id") if meta else None}
 
 
 @server.tool()

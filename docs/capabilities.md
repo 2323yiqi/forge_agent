@@ -9,7 +9,7 @@
 ```python
 from pydantic import BaseModel
 
-from qtrade_agent import ToolRegistry
+from forge_agent import ToolRegistry
 
 
 class Pair(BaseModel):
@@ -69,7 +69,7 @@ resources: [references/method.md]
 ```python
 import sys
 
-from qtrade_agent import MCPClientManager
+from forge_agent import MCPClientManager
 
 
 async def inspect_server(tools):
@@ -94,7 +94,7 @@ Streamable HTTP 使用 `await clients.connect_http("market", url=endpoint, heade
 | 工具名 | 使用服务别名、双下划线和规范化工具名。例如 sample.lookup 在 demo 服务下为 demo__sample_lookup。名称最长 64 个字符，冲突或超长会拒绝整批注册 |
 | 读写策略 | `read_only` 填服务端原始工具名。默认按写操作处理。只把已确认无副作用的工具列入只读集合 |
 | 结果 | 优先返回 structuredContent，其次为单个文本块或序列化内容块列表。isError 进入失败处理 |
-| 外部写入 | 将 operation_id 放进 MCP 请求的 `_meta["qtrade/operation_id"]`。服务端需自行支持去重与对账。结果未知时沿用运行时的 reconciliation 流程 |
+| 外部写入 | 将 operation_id 放进 MCP 请求的 `_meta["forge/operation_id"]`。服务端需自行支持去重与对账。结果未知时沿用运行时的 reconciliation 流程 |
 | 版本与恢复 | 同一服务的地址、实现或访问范围改变时更新 connect 方法的 version 参数。重启后先重连并重新装配 Agent，再恢复 Run。快照包含来源、版本、输入定义和审批策略 |
 | 连接生命周期 | 连接时分页发现工具，关闭时移除本次注册项。当前没有自动重连和动态工具刷新，重新连接后应重新装配角色 |
 

@@ -12,7 +12,7 @@ from pathlib import Path
 import uvicorn
 from pydantic import BaseModel
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     AgentRuntime,
     AgentSpec,
@@ -34,8 +34,8 @@ from qtrade_agent import (
     Tool,
     build_agent,
 )
-from qtrade_agent.domain.models import new_id, now
-from qtrade_agent.service import create_app
+from forge_agent.domain.models import new_id, now
+from forge_agent.service import create_app
 
 ROLES = {
     "Researcher": ("市场研究与行业信息整理", "分析半导体行业近一周市场动态"),
@@ -253,7 +253,7 @@ async def seed(directory, agents):
 
 async def main():
     agents = roles()
-    with tempfile.TemporaryDirectory(prefix="qtrade-console-") as temp, socket.socket() as sock:
+    with tempfile.TemporaryDirectory(prefix="forge-console-") as temp, socket.socket() as sock:
         directory = Path(temp)
         await seed(directory, agents)
         app = create_app(

@@ -4,7 +4,7 @@
 
 ## 在控制台定位一次回归
 
-从项目根目录执行 `uv sync --frozen`、`npm --prefix console ci` 和 `npm --prefix console run dev`。保持 `QTRADE_API_URL` 未设置，打开[评测中心](http://127.0.0.1:5173/#evaluations)。
+从项目根目录执行 `uv sync --frozen`、`npm --prefix console ci` 和 `npm --prefix console run dev`。保持 `FORGE_API_URL` 未设置，打开[评测中心](http://127.0.0.1:5173/#evaluations)。
 
 1. 离线演示用同一份[样本分析评测集](../examples/eval_samples.json)实际执行两轮。Researcher 通过 3/3，Analyst 通过 2/3。演示刻意检查角色署名，用来展示输出格式改变引起的回归。
 2. 点击「新增回归 1」，打开 `signature`，查看输入、实际回答、基线回答和失败断言。通过「查看执行树」进入运行详情，检查 Step 和 Attempt。
@@ -57,10 +57,10 @@
 
 ## 在 CI 中执行
 
-在项目根目录启动[离线评测服务](../examples/evaluation_service.py)。以下命令使用同一终端，令牌由进程环境传递。服务只在本机监听，默认数据目录为 `.qtrade/evaluations`，可用 `QTRADE_DATA_DIR` 覆盖。使用独立服务时可额外设置 `QTRADE_CONSOLE_DIR="$PWD/console/dist"` 加载构建后的控制台。
+在项目根目录启动[离线评测服务](../examples/evaluation_service.py)。以下命令使用同一终端，令牌由进程环境传递。服务只在本机监听，默认数据目录为 `.forge/evaluations`，可用 `FORGE_DATA_DIR` 覆盖。使用独立服务时可额外设置 `FORGE_CONSOLE_DIR="$PWD/console/dist"` 加载构建后的控制台。
 
 ```sh
-export QTRADE_API_KEY="$(openssl rand -hex 32)"
+export FORGE_API_KEY="$(openssl rand -hex 32)"
 uv run --frozen python examples/evaluation_service.py &
 server_pid=$!
 ```
@@ -68,11 +68,11 @@ server_pid=$!
 等服务就绪后执行以下命令。第二次故意选用会触发回归的 Agent，预期退出码为 1。
 
 ```sh
-uv run --frozen python -m qtrade_agent.evaluation examples/eval_samples.json \
-  --agent Researcher --output .qtrade/baseline.json
-baseline=$(uv run --frozen python -c 'import json; print(json.load(open(".qtrade/baseline.json"))["evaluation"]["id"])')
-uv run --frozen python -m qtrade_agent.evaluation examples/eval_samples.json \
-  --agent Analyst --baseline "$baseline" --min-pass-rate 0.6 --output .qtrade/candidate.json
+uv run --frozen python -m forge_agent.evaluation examples/eval_samples.json \
+  --agent Researcher --output .forge/baseline.json
+baseline=$(uv run --frozen python -c 'import json; print(json.load(open(".forge/baseline.json"))["evaluation"]["id"])')
+uv run --frozen python -m forge_agent.evaluation examples/eval_samples.json \
+  --agent Analyst --baseline "$baseline" --min-pass-rate 0.6 --output .forge/candidate.json
 ```
 
 使用完毕后执行 `kill "$server_pid"` 停止该示例服务。实际 CI 应保留已验收的基线 ID 和服务数据目录，运行候选版本时引用该 ID。控制台最低通过率填写 0–100，CLI 和 API 使用 0–1。服务地址用 `--url http://127.0.0.1:8000` 指定，不含 `/v1`。工作空间默认 `default`，可用 `--workspace` 切换。
@@ -91,7 +91,7 @@ CLI 把报告 JSON 输出到标准输出，`--output` 额外保存文件。默�
 
 ```python
 from pathlib import Path
-from qtrade_agent import DatasetSpec
+from forge_agent import DatasetSpec
 
 spec = DatasetSpec.model_validate_json(Path("examples/eval_samples.json").read_bytes())
 dataset = rt.evaluations.publish(spec, workspace_id="default")

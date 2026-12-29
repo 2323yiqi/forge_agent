@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     AgentRuntime,
     AgentSpec,
@@ -20,7 +20,7 @@ from qtrade_agent import (
     current_tool_context,
 )
 
-DATA = Path(".qtrade/research-workspace")
+DATA = Path(".forge/research-workspace")
 
 
 class NoArgs(BaseModel):

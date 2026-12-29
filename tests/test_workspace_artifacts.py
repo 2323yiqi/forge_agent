@@ -4,7 +4,7 @@ import os
 import pytest
 from pydantic import BaseModel
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentRuntime,

@@ -4,7 +4,7 @@ from datetime import timedelta
 import pytest
 from pydantic import BaseModel
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     AgentRuntime,
     AgentSpec,
@@ -134,7 +134,7 @@ async def test_memory_isolation_search_expiry_and_revisions(tmp_path, monkeypatc
         assert not await rt.memory.forget("demo", "format")
         expires = await rt.memory.put("demo", "temp", "test", ttl_seconds=1, pinned=True)
         monkeypatch.setattr(
-            "qtrade_agent.memory.manager.now", lambda: expires.expires_at + timedelta(seconds=1)
+            "forge_agent.memory.manager.now", lambda: expires.expires_at + timedelta(seconds=1)
         )
         assert not await rt.memory.search("demo")
         assert not (await ask(rt, None)).memory_snapshot

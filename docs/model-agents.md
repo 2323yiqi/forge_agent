@@ -23,7 +23,7 @@ context:
 
 - `AgentSpec.load(path)` 从角色目录下的 Markdown 读取指令。直接用 Python 初始化 `AgentSpec` 时，`instructions` 是正文。版本号使用字符串。未知字段、重复键、重复工具以及指向目录外的指令文件会被拒绝。
 - `model.provider` 默认为 `codex`。只填 `model.name` 就能指定 Codex 模型。省略整个 `model` 时使用 Codex CLI 的默认模型。其他服务需明确指定模型名。
-- 支持在 `agent.yaml` 中直接配置 OpenAI 兼容接口（`provider: openai` 或 `openai_compatible`），通过 `base_url` 指定接口根路径、通过 `api_key_env` 指定读取密钥的环境变量名（省略 `api_key_env` 时依次读取 `QTRADE_API_KEY`、`OPENAI_API_KEY`；省略 `base_url` 时依次读取 `QTRADE_BASE_URL` 或默认 `https://api.openai.com/v1`）：
+- 支持在 `agent.yaml` 中直接配置 OpenAI 兼容接口（`provider: openai` 或 `openai_compatible`），通过 `base_url` 指定接口根路径、通过 `api_key_env` 指定读取密钥的环境变量名（省略 `api_key_env` 时依次读取 `FORGE_API_KEY`、`OPENAI_API_KEY`；省略 `base_url` 时依次读取 `FORGE_BASE_URL` 或默认 `https://api.openai.com/v1`）：
 
 ```yaml
 model:
@@ -45,7 +45,7 @@ model:
 `ModelProvider` 约定一个异步方法。下面的例子可用作无需网络的决策桩。
 
 ```python
-from qtrade_agent import Decision, ModelRequest, ModelResponse
+from forge_agent import Decision, ModelRequest, ModelResponse
 
 
 class LocalProvider:
@@ -62,7 +62,7 @@ class LocalProvider:
 在本机通过 `codex login` 登录 ChatGPT 后，直接运行 `uv run --frozen python examples/researcher.py`。修改角色的 `model.name` 后重新启动即可使用新模型。
 
 ```python
-from qtrade_agent import AgentSpec, build_agent
+from forge_agent import AgentSpec, build_agent
 
 spec = AgentSpec.load("agents/researcher/agent.yaml")
 agent = build_agent(spec, tools=tools)
@@ -70,8 +70,8 @@ agent = build_agent(spec, tools=tools)
 
 - 默认从 PATH 查找 `codex`，也可显式传入 `providers={"codex": CodexCLIProvider(executable="/path/to/codex")}`。指定模型名时传给 CLI 的 `--model`，选择 `default` 时省略该参数。
 - `model.reasoning_effort` 默认为 `high`。每轮决策都会通过 `-c model_reasoning_effort="high"` 这样的参数传入实际配置值。角色配置接受 `none`、`minimal`、`low`、`medium`、`high`、`xhigh`、`max` 和 `ultra`，可用档位取决于[模型和 CLI 版本](https://developers.openai.com/codex/config-reference/)。使用 `--codex` 临时切换模型时保留角色的推理强度。
-- 研究员和分析员示例都可用 `--offline` 临时切换到离线模拟。研究员示例还支持 `--live` 切换到 API，或用 `--codex` 配合 `QTRADE_CODEX_MODEL` 临时覆盖模型名。无参数启动时环境变量不会覆盖 YAML 中的模型名。
-- 适配器使用本机登录凭据，跳过用户 `config.toml`，并从子进程环境移除 `QTRADE_API_KEY`、`OPENAI_API_KEY` 和 `CODEX_API_KEY`。父进程环境保持不变。
+- 研究员和分析员示例都可用 `--offline` 临时切换到离线模拟。研究员示例还支持 `--live` 切换到 API，或用 `--codex` 配合 `FORGE_CODEX_MODEL` 临时覆盖模型名。无参数启动时环境变量不会覆盖 YAML 中的模型名。
+- 适配器使用本机登录凭据，跳过用户 `config.toml`，并从子进程环境移除 `FORGE_API_KEY`、`OPENAI_API_KEY` 和 `CODEX_API_KEY`。父进程环境保持不变。
 - 每次决策在独立临时目录中运行 [`codex exec`](https://developers.openai.com/codex/noninteractive/)，使用只读沙箱和临时会话，通过标准输入传入消息和工具定义。推理需要联网。CLI 返回结构化答案或动作，运行时负责工具白名单、入参校验、审批和执行。
 - CLI 模式不传 `temperature`。`max_output_tokens` 用于本地预算和提示词，无法强制限制实际输出。CLI 自带的指令等额外上下文不计入本地估算，实际用量以 `turn.completed` 上报为准。
 - 已用 Codex CLI 0.147.0 验证。如启动或执行失败，请检查 `codex --version`、`codex login status` 和模型权限。适配器不会把 CLI 原始输出写入错误信息。运行时超时或取消时会终止子进程。

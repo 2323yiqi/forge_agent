@@ -3,7 +3,7 @@ from collections import Counter
 
 import pytest
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentRuntime,

@@ -2,7 +2,7 @@
 .gitignore
 .idea/
 .venv/
-.qtrade/
+.forge/
 .env
 .env.*
 !.env.example
@@ -18,4 +18,5 @@ console/playwright-report/
 console/test-results/
 tests/
 docs/
-examples/
+examples/*
+!examples/sample_mcp.py

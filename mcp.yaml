@@ -1,0 +1,47 @@
+servers:
+  finance:
+    display_name: 财务报销 MCP 服务
+    description: 对接企业报销单查询、发票验真查重、部门预算与 ERP 入账打款（默认演示后端，可切换为企业 HTTP MCP）
+    category: 财务
+    transport: stdio
+    enabled: true
+    builtin: true
+    command: ${PYTHON}
+    args:
+      - -m
+      - forge_app.mcp_servers.finance
+    read_only:
+      - get_claim
+      - verify_invoice
+      - get_dept_budget
+
+  hr:
+    display_name: HR 招聘协作 MCP 服务
+    description: 对接简历解析、人才库冷却期查重、面试官档期查询、内部打标与正式邀约发送（默认演示后端）
+    category: 人力资源
+    transport: stdio
+    enabled: true
+    builtin: true
+    command: ${PYTHON}
+    args:
+      - -m
+      - forge_app.mcp_servers.hr
+    read_only:
+      - get_resume
+      - check_talent_pool
+      - find_free_slots
+    internal_writes:
+      - tag_candidate
+
+  samples:
+    display_name: 示例数据 MCP 服务
+    description: 仓库内置的轻量示例 MCP Server（只读查询与写入回执），可在能力市场一键启用体验
+    category: 演示示例
+    transport: stdio
+    enabled: false
+    builtin: true
+    command: ${PYTHON}
+    args:
+      - ${ROOT}/examples/sample_mcp.py
+    read_only:
+      - sample.lookup

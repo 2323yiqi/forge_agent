@@ -3,7 +3,7 @@
 import asyncio
 import itertools
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentRuntime,
@@ -76,7 +76,7 @@ async def main():
         "reviewer": Agent(review, {"verify": Tool(verify)}),
     }
     policy = Governance(max_depth=1, max_parallel=2, max_children=3, max_tool_calls=2)
-    async with AgentRuntime.open(".qtrade/supervisor", agents, governance=policy) as rt:
+    async with AgentRuntime.open(".forge/supervisor", agents, governance=policy) as rt:
         task = await rt.tasks.create("lead", "分析并复核样本")
         root = await rt.runs.start(task.id)
         done = await rt.runs.wait(root.id)

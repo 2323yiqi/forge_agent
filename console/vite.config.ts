@@ -6,10 +6,10 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig(async ({ command }) => {
-  const live = process.env.QTRADE_API_URL;
+  const live = process.env.FORGE_API_URL;
   const demo = command === "serve" && !live;
-  const key = process.env.QTRADE_DEMO_SECRET || randomBytes(32).toString("hex");
-  let target = live || process.env.QTRADE_DEMO_TARGET;
+  const key = process.env.FORGE_DEMO_SECRET || randomBytes(32).toString("hex");
+  let target = live || process.env.FORGE_DEMO_TARGET;
   if (demo && !target) {
     const proc = spawn(
       "uv",
@@ -24,8 +24,8 @@ export default defineConfig(async ({ command }) => {
     proc.on("exit", () => process.exit(1));
     const [data] = await once(proc.stdout, "data");
     target = "http://127.0.0.1:" + data.toString().trim();
-    process.env.QTRADE_DEMO_TARGET = target;
-    process.env.QTRADE_DEMO_SECRET = key;
+    process.env.FORGE_DEMO_TARGET = target;
+    process.env.FORGE_DEMO_SECRET = key;
   }
   return {
     plugins: [react(), tailwindcss()],

@@ -766,6 +766,34 @@ code {
   background: #202734;
   border-radius: 5px;
 }
+.code-missing {
+  color: var(--red);
+  background: #ff76851c;
+  border: 1px solid #ff768544;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+  color: #b4c0d0;
+  background: #222938;
+  border: 1px solid #303849;
+  white-space: nowrap;
+}
+.badge-warn {
+  color: #f4c681;
+  background: #3a2d19;
+  border-color: #6b532f;
+}
+.badge-ok {
+  color: var(--mint);
+  background: #173530;
+  border-color: #275a51;
+}
 .toolbar {
   display: flex;
   align-items: center;

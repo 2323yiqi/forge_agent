@@ -8,8 +8,8 @@ import httpx
 
 
 def main():
-    key = os.environ["QTRADE_API_KEY"]
-    port = int(os.environ.get("QTRADE_PORT", "8000"))
+    key = os.environ["FORGE_API_KEY"]
+    port = int(os.environ.get("FORGE_PORT", "8000"))
     with httpx.Client(
         base_url=f"http://127.0.0.1:{port}/v1/",
         headers={"Authorization": f"Bearer {key}"},

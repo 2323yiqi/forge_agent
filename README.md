@@ -1,6 +1,6 @@
-# QTrade Agent
+# Forge Agent
 
-QTrade Agent 是一个基于 Python、Pydantic 和 LangGraph 的本地 Agent 运行时。应用提供角色、决策逻辑和工具，运行时负责并行执行、失败重试、人工审批和进度保存。你可以用 Python SDK 嵌入应用，也可以启动 HTTP 服务，在 Web Console 中跟踪任务。
+Forge Agent 是一个基于 Python、Pydantic 和 LangGraph 的本地 Agent 运行时。应用提供角色、决策逻辑和工具，运行时负责并行执行、失败重试、人工审批和进度保存。你可以用 Python SDK 嵌入应用，也可以启动 HTTP 服务，在 Web Console 中跟踪任务。
 
 以样本研究为例，主管可以同时安排分析和质检，再把生成的报告交给复核员。每次调用、重试和审批都有记录，方便定位哪一步出了问题。仓库示例使用模拟数据，项目不包含实盘交易网关。
 
@@ -22,7 +22,7 @@ Step 3  quote      initial/timed_out → retry/succeeded
 Step 5  approval   initial/interrupted → resume/succeeded
 ```
 
-示例故意让报价 B 第一次超时，运行时只重试 B。生成草稿前，示例自动批准了这次仅在内存中执行的操作。每次启动都会创建新任务，历史保存在 `.qtrade/demo/`。想亲自审批，可以试试下面的控制台。
+示例故意让报价 B 第一次超时，运行时只重试 B。生成草稿前，示例自动批准了这次仅在内存中执行的操作。每次启动都会创建新任务，历史保存在 `.forge/demo/`。想亲自审批，可以试试下面的控制台。
 
 ### 按目标选示例
 
@@ -37,7 +37,7 @@ Step 5  approval   initial/interrupted → resume/succeeded
 
 ### 体验 Agent Web Console
 
-在项目根目录安装前端依赖并启动隔离演示。额外需要 Node.js（推荐 22.12+）和 npm。使用临时后端时请保持 `QTRADE_API_URL` 未设置。
+在项目根目录安装前端依赖并启动隔离演示。额外需要 Node.js（推荐 22.12+）和 npm。使用临时后端时请保持 `FORGE_API_URL` 未设置。
 
 ```sh
 npm --prefix console ci
@@ -52,10 +52,10 @@ npm --prefix console run dev
 
 ### 启动本地 HTTP 服务
 
-如果要从自己的应用调用 Agent，可以单独启动[示例服务](examples/service.py)。这里的 `QTRADE_API_KEY` 是本地服务的操作员令牌。请与下文 `--live` 使用的模型密钥分开，在独立终端运行。
+如果要从自己的应用调用 Agent，可以单独启动[示例服务](examples/service.py)。这里的 `FORGE_API_KEY` 是本地服务的操作员令牌。请与下文 `--live` 使用的模型密钥分开，在独立终端运行。
 
 ```sh
-export QTRADE_API_KEY="$(openssl rand -hex 32)"
+export FORGE_API_KEY="$(openssl rand -hex 32)"
 uv run --frozen python examples/service.py
 ```
 
@@ -69,7 +69,7 @@ uv run --frozen python examples/service.py
 
 ```python
 from examples.researcher import make_agent
-from qtrade_agent import AgentSpec
+from forge_agent import AgentSpec
 
 spec = AgentSpec.load("agents/researcher/agent.yaml")
 agent = make_agent(spec, mode="offline")
@@ -96,11 +96,11 @@ codex login status
 uv run --frozen python examples/researcher.py
 ```
 
-无参数启动时直接使用 YAML 配置。CLI 在本机启动，推理仍会把角色指令、问题、工具定义和模拟查询结果发给模型服务，并消耗账号额度。研究员示例保留互斥的 `--codex`、`--live` 和 `--offline` 选项。只有显式传入 `--codex` 时，`QTRADE_CODEX_MODEL` 才会临时覆盖配置中的模型名。
+无参数启动时直接使用 YAML 配置。CLI 在本机启动，推理仍会把角色指令、问题、工具定义和模拟查询结果发给模型服务，并消耗账号额度。研究员示例保留互斥的 `--codex`、`--live` 和 `--offline` 选项。只有显式传入 `--codex` 时，`FORGE_CODEX_MODEL` 才会临时覆盖配置中的模型名。
 
 ### 使用兼容 OpenAI 的 API
 
-使用 `--live` 时，请在运行环境中设置 `QTRADE_MODEL` 和 `QTRADE_API_KEY`。可选的 `QTRADE_BASE_URL` 默认为 `https://api.openai.com/v1`，使用其他服务时填写可信的 API 根路径。示例不会自动加载 .env。
+使用 `--live` 时，请在运行环境中设置 `FORGE_MODEL` 和 `FORGE_API_KEY`。可选的 `FORGE_BASE_URL` 默认为 `https://api.openai.com/v1`，使用其他服务时填写可信的 API 根路径。示例不会自动加载 .env。
 
 ```sh
 uv run --frozen python examples/researcher.py --live
@@ -113,7 +113,7 @@ uv run --frozen python examples/researcher.py --live
 ```python
 import asyncio
 
-from qtrade_agent import Action, Agent, AgentRuntime, Decision, Tool
+from forge_agent import Action, Agent, AgentRuntime, Decision, Tool
 
 
 async def decide(question, observations):
@@ -128,7 +128,7 @@ async def length(arguments, operation_id):
 
 async def main():
     agent = Agent(decide, {"length": Tool(length)}, version="1")
-    async with AgentRuntime.open(".qtrade/local", {"assistant": agent}) as rt:
+    async with AgentRuntime.open(".forge/local", {"assistant": agent}) as rt:
         task = await rt.tasks.create(agent="assistant", input="测试")
         run = await rt.runs.start(task.id)
         async for event in rt.runs.stream(run.id):
@@ -148,28 +148,28 @@ asyncio.run(main())
 
 | 模块 | 源码 | 职责 |
 | --- | --- | --- |
-| AgentSpec | [spec.py](src/qtrade_agent/agents/spec.py) · [factory.py](src/qtrade_agent/agents/factory.py) | 角色加载、工具筛选、模型绑定 |
-| Model Provider | [base.py](src/qtrade_agent/models/base.py) · [codex_cli.py](src/qtrade_agent/models/codex_cli.py) · [openai_compatible.py](src/qtrade_agent/models/openai_compatible.py) | 异步请求、结构化决策与用量 |
-| Context | [builder.py](src/qtrade_agent/context/builder.py) | 角色指令、会话历史、工具消息和预算 |
-| Tool Registry | [registry.py](src/qtrade_agent/tools/registry.py) · [executor.py](src/qtrade_agent/tools/executor.py) | 工具注册、参数校验与执行前审批检查 |
-| Skills | [registry.py](src/qtrade_agent/skills/registry.py) | 技能发现、激活和参考资料读取 |
-| MCP | [manager.py](src/qtrade_agent/mcp/manager.py) | stdio 和 Streamable HTTP 客户端、工具发现、资源与提示词 |
-| Domain | [models.py](src/qtrade_agent/domain/models.py) | Task、Run、Step、Attempt、AgentEvent 和枚举 |
-| Lifecycle | [manager.py](src/qtrade_agent/kernel/lifecycle/manager.py) · [transitions.py](src/qtrade_agent/kernel/lifecycle/transitions.py) | 状态迁移、编号、审计和故障处理 |
-| Event | [events.py](src/qtrade_agent/kernel/events.py) | 事务提交后通知订阅者，支持历史回放和游标续读 |
-| Engine | [contracts.py](src/qtrade_agent/engine/contracts.py) · [graph.py](src/qtrade_agent/engine/graph.py) | 决策循环、Send 并行分发、RetryPolicy、interrupt 和 checkpoint |
-| SDK | [runtime.py](src/qtrade_agent/kernel/runtime.py) | 注册 Agent、管理任务与执行、查询历史 |
-| Web Console | [前端](console/src/main.tsx) · [资源接口](src/qtrade_agent/service/resources.py) | 运行概览、对话、审批、任务追踪与资源管理 |
-| Service | [HTTP API](src/qtrade_agent/service/app.py) | 角色入口管理、任务控制、审批、事件订阅 |
-| Observability | [查询](src/qtrade_agent/observability/queries.py) | 执行树、模型用量、预估费用和运行指标 |
-| Evaluation | [评测管理](src/qtrade_agent/evaluation/manager.py) · [评分规则](src/qtrade_agent/evaluation/scoring.py) | 版本化数据集、按用例执行和[基线对比](docs/development.md#用同一组输入比较两个角色) |
-| Supervisor | [委派与消息](src/qtrade_agent/orchestration/supervisor.py) | 父子 Run、并行委派、结果汇总和审批查询 |
-| Governance | [权限策略](src/qtrade_agent/governance/policy.py) | 角色限制、审批和整棵任务树的额度 |
-| Workspace | [工作文件](src/qtrade_agent/workspace/manager.py) | 按项目隔离文件、原子写入和目录访问 |
-| Session | [会话管理](src/qtrade_agent/session/manager.py) | 会话归档、恢复和消息记录 |
-| Memory | [记忆管理](src/qtrade_agent/memory/manager.py) | 会话与工作空间记忆、检索、过期和快照 |
-| Artifact | [产物管理](src/qtrade_agent/artifacts/manager.py) | 版本、完整性校验、发布和跨任务复用 |
-| Storage | [sqlite.py](src/qtrade_agent/persistence/sqlite.py) | 本地业务库和目录独占锁 |
+| AgentSpec | [spec.py](src/forge_agent/agents/spec.py) · [factory.py](src/forge_agent/agents/factory.py) | 角色加载、工具筛选、模型绑定 |
+| Model Provider | [base.py](src/forge_agent/models/base.py) · [codex_cli.py](src/forge_agent/models/codex_cli.py) · [openai_compatible.py](src/forge_agent/models/openai_compatible.py) | 异步请求、结构化决策与用量 |
+| Context | [builder.py](src/forge_agent/context/builder.py) | 角色指令、会话历史、工具消息和预算 |
+| Tool Registry | [registry.py](src/forge_agent/tools/registry.py) · [executor.py](src/forge_agent/tools/executor.py) | 工具注册、参数校验与执行前审批检查 |
+| Skills | [registry.py](src/forge_agent/skills/registry.py) | 技能发现、激活和参考资料读取 |
+| MCP | [manager.py](src/forge_agent/mcp/manager.py) | stdio 和 Streamable HTTP 客户端、工具发现、资源与提示词 |
+| Domain | [models.py](src/forge_agent/domain/models.py) | Task、Run、Step、Attempt、AgentEvent 和枚举 |
+| Lifecycle | [manager.py](src/forge_agent/kernel/lifecycle/manager.py) · [transitions.py](src/forge_agent/kernel/lifecycle/transitions.py) | 状态迁移、编号、审计和故障处理 |
+| Event | [events.py](src/forge_agent/kernel/events.py) | 事务提交后通知订阅者，支持历史回放和游标续读 |
+| Engine | [contracts.py](src/forge_agent/engine/contracts.py) · [graph.py](src/forge_agent/engine/graph.py) | 决策循环、Send 并行分发、RetryPolicy、interrupt 和 checkpoint |
+| SDK | [runtime.py](src/forge_agent/kernel/runtime.py) | 注册 Agent、管理任务与执行、查询历史 |
+| Web Console | [前端](console/src/main.tsx) · [资源接口](src/forge_agent/service/resources.py) | 运行概览、对话、审批、任务追踪与资源管理 |
+| Service | [HTTP API](src/forge_agent/service/app.py) | 角色入口管理、任务控制、审批、事件订阅 |
+| Observability | [查询](src/forge_agent/observability/queries.py) | 执行树、模型用量、预估费用和运行指标 |
+| Evaluation | [评测管理](src/forge_agent/evaluation/manager.py) · [评分规则](src/forge_agent/evaluation/scoring.py) | 版本化数据集、按用例执行和[基线对比](docs/development.md#用同一组输入比较两个角色) |
+| Supervisor | [委派与消息](src/forge_agent/orchestration/supervisor.py) | 父子 Run、并行委派、结果汇总和审批查询 |
+| Governance | [权限策略](src/forge_agent/governance/policy.py) | 角色限制、审批和整棵任务树的额度 |
+| Workspace | [工作文件](src/forge_agent/workspace/manager.py) | 按项目隔离文件、原子写入和目录访问 |
+| Session | [会话管理](src/forge_agent/session/manager.py) | 会话归档、恢复和消息记录 |
+| Memory | [记忆管理](src/forge_agent/memory/manager.py) | 会话与工作空间记忆、检索、过期和快照 |
+| Artifact | [产物管理](src/forge_agent/artifacts/manager.py) | 版本、完整性校验、发布和跨任务复用 |
+| Storage | [sqlite.py](src/forge_agent/persistence/sqlite.py) | 本地业务库和目录独占锁 |
 
 ## 执行和恢复
 

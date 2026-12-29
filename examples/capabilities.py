@@ -8,7 +8,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     AgentRuntime,
     AgentSpec,
@@ -82,7 +82,7 @@ async def main(offline: bool = False):
             read_only={"sample.lookup"},
         )
         agent = build_agent(spec, providers=providers, tools=tools, skills=skills)
-        async with AgentRuntime.open(".qtrade/capabilities", {spec.name: agent}) as rt:
+        async with AgentRuntime.open(".forge/capabilities", {spec.name: agent}) as rt:
             task = await rt.tasks.create(spec.name, "比较样本 A 和 B")
             run = await rt.runs.start(task.id)
             async for event in rt.runs.stream(run.id):

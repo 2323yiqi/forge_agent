@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentRuntime,
@@ -19,7 +19,7 @@ from qtrade_agent import (
     ToolRegistry,
     build_agent,
 )
-from qtrade_agent.tools.executor import execute
+from forge_agent.tools.executor import execute
 
 
 class Args(BaseModel):

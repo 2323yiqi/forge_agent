@@ -13,13 +13,69 @@ export type Agent = {
   can_start: boolean;
   entrypoint: boolean;
 };
+export type ToolOption = {
+  name: string;
+  description: string;
+  write?: boolean;
+  requires_approval?: boolean;
+  source?: string;
+};
+export type SkillOption = {
+  name: string;
+  description: string;
+  version: string;
+  requires_tools: string[];
+};
 export type AgentOptions = {
   enabled: boolean;
-  tools: { name: string; description: string }[];
+  tools: ToolOption[];
   skills: string[];
+  skill_details?: SkillOption[];
   default_provider: string | null;
   default_model: string | null;
   models: string[];
+};
+export type MCPServer = {
+  name: string;
+  display_name: string;
+  description: string;
+  category: string;
+  transport: "stdio" | "http";
+  enabled: boolean;
+  builtin: boolean;
+  connected: boolean;
+  status: "connected" | "disabled" | "error";
+  error: string | null;
+  command: string | null;
+  args: string[];
+  env: Record<string, string>;
+  url: string | null;
+  headers: Record<string, string>;
+  read_only: string[];
+  internal_writes: string[];
+  version: string;
+  timeout_seconds: number | null;
+  tools: ToolOption[];
+  used_by_agents: string[];
+};
+export type SkillStoreItem = {
+  name: string;
+  description: string;
+  version: string;
+  requires_tools: string[];
+  missing_tools: string[];
+  resources: string[];
+  instructions: string;
+  ready: boolean;
+  used_by_agents: string[];
+};
+export type MarketplaceData = {
+  enabled: boolean;
+  mcp_enabled: boolean;
+  skills_enabled: boolean;
+  mcp_servers: MCPServer[];
+  skills: SkillStoreItem[];
+  builtin_tools: ToolOption[];
 };
 export type AgentConfig = {
   name: string;
@@ -156,7 +212,9 @@ export async function response(
             : r.status === 422
               ? Array.isArray(msg) && msg[0]?.msg
                 ? msg[0].loc.slice(1).join(".") + " " + msg[0].msg
-                : "请检查输入内容和路径"
+                : typeof msg === "string" && msg !== "Invalid value or file path"
+                  ? msg
+                  : "请检查输入内容和路径"
               : msg === "File already exists"
                 ? "文件已存在，请更换路径"
                 : typeof msg === "string"

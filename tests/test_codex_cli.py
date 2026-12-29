@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from qtrade_agent import (
+from forge_agent import (
     AgentRuntime,
     AgentSpec,
     CodexCLIProvider,
@@ -37,7 +37,7 @@ def cli(monkeypatch):
             assert "--json" in args and "--ignore-user-config" in args
             assert args[args.index("--sandbox") + 1] == "read-only"
             assert "private question" not in str(args)
-            assert {"QTRADE_API_KEY", "OPENAI_API_KEY", "CODEX_API_KEY"}.isdisjoint(kwargs["env"])
+            assert {"FORGE_API_KEY", "OPENAI_API_KEY", "CODEX_API_KEY"}.isdisjoint(kwargs["env"])
             schema = Path(args[args.index("--output-schema") + 1])
             assert set(json.loads(schema.read_text())["required"]) == {"answer", "actions"}
             proc = await spawn(sys.executable, "-c", script, *args, **kwargs)
@@ -117,7 +117,7 @@ def output(reply, *, complete=True):
 
 
 async def test_codex_default_model_and_optional_usage(cli, monkeypatch):
-    for key in ("QTRADE_API_KEY", "OPENAI_API_KEY", "CODEX_API_KEY"):
+    for key in ("FORGE_API_KEY", "OPENAI_API_KEY", "CODEX_API_KEY"):
         monkeypatch.setenv(key, "private")
     calls = cli(output({"answer": "ok", "actions": []}))
     response = await CodexCLIProvider().generate(request())
@@ -156,8 +156,8 @@ def test_researcher_uses_yaml_unless_overridden(monkeypatch):
     from examples.researcher import OfflineProvider, make_agent
 
     role = AgentSpec.load(root / "agents/researcher/agent.yaml")
-    monkeypatch.setenv("QTRADE_CODEX_MODEL", "temporary")
-    monkeypatch.delenv("QTRADE_API_KEY", raising=False)
+    monkeypatch.setenv("FORGE_CODEX_MODEL", "temporary")
+    monkeypatch.delenv("FORGE_API_KEY", raising=False)
     agent = make_agent(role)
     assert agent.spec.model == role.model and isinstance(agent.provider, CodexCLIProvider)
     role = role.model_copy(update={"model": ModelSpec(reasoning_effort="xhigh")})
@@ -168,7 +168,7 @@ def test_researcher_uses_yaml_unless_overridden(monkeypatch):
     assert offline.spec.model.reasoning_effort is None
     assert isinstance(offline.provider, OfflineProvider)
     assert isinstance(make_agent(offline.spec).provider, OfflineProvider)
-    with pytest.raises(SystemExit, match="QTRADE_API_KEY"):
+    with pytest.raises(SystemExit, match="FORGE_API_KEY"):
         make_agent(role, "chat")
 
 

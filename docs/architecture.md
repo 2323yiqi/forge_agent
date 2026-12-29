@@ -20,9 +20,9 @@ flowchart TD
     Graph --> CP[("graph.sqlite")]
 ```
 
-- **直接使用 SDK** 时，从 [AgentRuntime.open](../src/qtrade_agent/kernel/runtime.py) 看起。应用传入数据目录和角色映射。示例注册名是 `demo`，所以创建任务时使用 `rt.tasks.create("demo", ...)`。
-- **通过浏览器提交任务** 时，从 [前端请求](../console/src/api.tsx) 跟到 [FastAPI 路由](../src/qtrade_agent/service/app.py)。服务持有 Runtime，负责认证、入口控制和事件推送。浏览器通过 API 读取状态。
-- **换成模型决策** 时，[build_agent](../src/qtrade_agent/agents/factory.py) 把角色配置绑定到模型提供方和允许的工具。[上下文构建器](../src/qtrade_agent/context/builder.py) 准备消息。两种决策方式都返回 [Decision](../src/qtrade_agent/engine/contracts.py)，每轮给出一组动作或最终答案。
+- **直接使用 SDK** 时，从 [AgentRuntime.open](../src/forge_agent/kernel/runtime.py) 看起。应用传入数据目录和角色映射。示例注册名是 `demo`，所以创建任务时使用 `rt.tasks.create("demo", ...)`。
+- **通过浏览器提交任务** 时，从 [前端请求](../console/src/api.tsx) 跟到 [FastAPI 路由](../src/forge_agent/service/app.py)。服务持有 Runtime，负责认证、入口控制和事件推送。浏览器通过 API 读取状态。
+- **换成模型决策** 时，[build_agent](../src/forge_agent/agents/factory.py) 把角色配置绑定到模型提供方和允许的工具。[上下文构建器](../src/forge_agent/context/builder.py) 准备消息。两种决策方式都返回 [Decision](../src/forge_agent/engine/contracts.py)，每轮给出一组动作或最终答案。
 
 ## 为什么一个任务有 7 个步骤、9 次尝试
 
@@ -38,20 +38,20 @@ flowchart TD
 | 6 · draft | 获批后生成草稿文本 | 1 次成功 |
 | 7 · demo | 第三轮决策把草稿文本作为最终答案返回 | 1 次成功 |
 
-这里有 **1 个 Task、1 个 Run、2 次图调用**。Task 记录目标，Run 记录一次独立执行。首次启动和审批后继续各分配一个 `invocation_id`，沿用同一个 Run 和 LangGraph 线程。Step 是一个逻辑动作，Attempt 是执行它的一次尝试。步骤 3 和 5 各多一次尝试，原因分别是 `retry` 和 `resume`。这些对象的字段见[领域模型](../src/qtrade_agent/domain/models.py)。
+这里有 **1 个 Task、1 个 Run、2 次图调用**。Task 记录目标，Run 记录一次独立执行。首次启动和审批后继续各分配一个 `invocation_id`，沿用同一个 Run 和 LangGraph 线程。Step 是一个逻辑动作，Attempt 是执行它的一次尝试。步骤 3 和 5 各多一次尝试，原因分别是 `retry` 和 `resume`。这些对象的字段见[领域模型](../src/forge_agent/domain/models.py)。
 
 ### 为什么 A 没有跟着 B 重试
 
-在 [engine/graph.py](../src/qtrade_agent/engine/graph.py) 里按以下顺序阅读。
+在 [engine/graph.py](../src/forge_agent/engine/graph.py) 里按以下顺序阅读。
 
 1. `build_graph` 定义节点和路由。`decide` 调用角色并校验动作。即便使用 Python 回调，决策步骤的类型也叫 `model_call`，这里只执行了本地函数。
-2. `prepare` 调用 [Supervisor.authorize](../src/qtrade_agent/orchestration/supervisor.py) 检查整批权限和额度，再为每个动作规划独立的 Step。A、B 的 `depends_on` 都指向第一轮决策。编号先后只反映规划顺序。
+2. `prepare` 调用 [Supervisor.authorize](../src/forge_agent/orchestration/supervisor.py) 检查整批权限和额度，再为每个动作规划独立的 Step。A、B 的 `depends_on` 都指向第一轮决策。编号先后只反映规划顺序。
 3. `dispatch` 用两个 `Send` 分发到 `tool` 节点。`execute_tool` 通过 `tracked` 记录每次尝试。B 的瞬时错误触发该节点的重试，A 已成功的结果保留。
 4. 两个分支返回的 `observations` 合并，进入下一轮 `decide`。可对照[并行与重试测试](../tests/test_runtime.py)中的 `test_parallel_retry_and_event_cursor` 查看调用次数和事件断言。
 
 ### 为什么审批后没有重复生成草稿
 
-`approval` 用 `interrupt` 暂停图。此时 `draft` 已有 Step，还没有 Attempt。示例读取 `waiting_payload`，用本次的 `interrupt_id` 调用 `runs.resume`。[Runs._drive](../src/qtrade_agent/kernel/runtime.py) 把决定送回原线程，审批节点再次进入，[执行器](../src/qtrade_agent/tools/executor.py) 核对审批记录后才调用工具。
+`approval` 用 `interrupt` 暂停图。此时 `draft` 已有 Step，还没有 Attempt。示例读取 `waiting_payload`，用本次的 `interrupt_id` 调用 `runs.resume`。[Runs._drive](../src/forge_agent/kernel/runtime.py) 把决定送回原线程，审批节点再次进入，[执行器](../src/forge_agent/tools/executor.py) 核对审批记录后才调用工具。
 
 示例仅生成内存文本。接入有外部副作用的工具时须声明 `write=True`，独占一轮，使用 `operation_id` 关联外部回执。结果不明时保持暂停，核实成功后才能补入回执。详见[审批与外部写入](../README.md#审批与外部写入)。
 
@@ -70,17 +70,17 @@ for step in steps:
     print(step.sequence, step.name, parents, len(attempts))
 ```
 
-预期两次查询的依赖都是 `[1]`，第 4 步的依赖是 `[2, 3]`。如果关心事件发生的先后，用 `rt.events.history(run.id)`。事件的 `sequence` 在整个数据目录内递增，过滤到单次 Run 后可以跳号。实时订阅在暂停或结束时返回，继续执行后用上次收到的序号作为 `after` 重新订阅。见[事件实现](../src/qtrade_agent/kernel/events.py)。
+预期两次查询的依赖都是 `[1]`，第 4 步的依赖是 `[2, 3]`。如果关心事件发生的先后，用 `rt.events.history(run.id)`。事件的 `sequence` 在整个数据目录内递增，过滤到单次 Run 后可以跳号。实时订阅在暂停或结束时返回，继续执行后用上次收到的序号作为 `after` 重新订阅。见[事件实现](../src/forge_agent/kernel/events.py)。
 
 多角色场景下，一次委派在主管侧占一个 Step，同时产生独立的子 Task 和 Run。用 `rt.observability.trace(run.id)` 展开执行树，或用 `rt.events.history(run.id, tree=True)` 查看整棵树的事件。主管可以成功汇报子任务的失败，判断复核结果时还要看子 Run 的状态。参见[多 Agent 协作](multi-agent.md)。
 
 ## 进度保存在哪里
 
-以 `.qtrade/demo/` 为例，目录由 [Repository](../src/qtrade_agent/persistence/sqlite.py) 和运行时共同管理。
+以 `.forge/demo/` 为例，目录由 [Repository](../src/forge_agent/persistence/sqlite.py) 和运行时共同管理。
 
 | 位置 | 保存的内容 | 何时用到 |
 | --- | --- | --- |
-| `lifecycle.sqlite` | 任务、运行、步骤、尝试、事件以及记忆和产物等业务数据 | [Lifecycle](../src/qtrade_agent/kernel/lifecycle/manager.py) 把状态变更和对应事件放在同一事务中，供查询和回放 |
+| `lifecycle.sqlite` | 任务、运行、步骤、尝试、事件以及记忆和产物等业务数据 | [Lifecycle](../src/forge_agent/kernel/lifecycle/manager.py) 把状态变更和对应事件放在同一事务中，供查询和回放 |
 | `graph.sqlite` | LangGraph 检查点 | 通过 `thread_id` 找回图进度，当前取值与 Run ID 相同 |
 | `owner.sqlite` | SQLite 写锁 | 同一目录只允许一个 Runtime 持有，进程结束时释放 |
 | `workspaces/<id>/files/` | 按需创建的可编辑工作文件 | [工作空间示例](../examples/research_workspace.py) 把 CSV 产物导出到这里，已发布的版本仍在业务库中 |

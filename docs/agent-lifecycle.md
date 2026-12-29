@@ -1,4 +1,4 @@
-# QTrade Agent 生命周期设计草案
+# Forge Agent 生命周期设计草案
 
 > 本文保留最初的设计目标。了解当前实现请先看[报价示例的执行过程](architecture.md)和[运行状态与排障](development.md#运行状态与排障)。例如，当前运行时依靠 SQLite 锁独占数据目录，尚未实现分布式租约。
 

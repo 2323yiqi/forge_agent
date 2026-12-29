@@ -9,7 +9,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     AgentRuntime,
     AgentSpec,
@@ -56,7 +56,7 @@ def make_agent(spec: AgentSpec, mode: str | None = None):
     if mode is not None:
         if mode == "codex":
             name = spec.model.name if spec.model.provider == "codex" else "default"
-            name = os.getenv("QTRADE_CODEX_MODEL") or name
+            name = os.getenv("FORGE_CODEX_MODEL") or name
             model = ModelSpec(
                 provider="codex",
                 name=name,
@@ -64,17 +64,17 @@ def make_agent(spec: AgentSpec, mode: str | None = None):
                 max_output_tokens=spec.model.max_output_tokens,
             )
         elif mode in ("chat", "openai"):
-            name = os.getenv("QTRADE_MODEL") or (
+            name = os.getenv("FORGE_MODEL") or (
                 spec.model.name if spec.model.provider in ("openai", "openai_compatible") else None
             )
             if not name:
                 raise SystemExit(
-                    "--live 需要设置 QTRADE_MODEL 和 QTRADE_API_KEY（或在 agent.yaml 配置 openai 模型）。"
+                    "--live 需要设置 FORGE_MODEL 和 FORGE_API_KEY（或在 agent.yaml 配置 openai 模型）。"
                 )
             model = ModelSpec(
                 provider="openai",
                 name=name,
-                base_url=os.getenv("QTRADE_BASE_URL") or spec.model.base_url,
+                base_url=os.getenv("FORGE_BASE_URL") or spec.model.base_url,
                 api_key_env=spec.model.api_key_env,
                 temperature=spec.model.temperature,
                 max_output_tokens=spec.model.max_output_tokens,
@@ -93,12 +93,12 @@ def make_agent(spec: AgentSpec, mode: str | None = None):
     if spec.model.provider == "offline":
         providers = {"offline": OfflineProvider()}
     elif spec.model.provider == "chat":
-        if not os.getenv("QTRADE_API_KEY"):
-            raise SystemExit("chat 需要设置 QTRADE_API_KEY。")
+        if not os.getenv("FORGE_API_KEY"):
+            raise SystemExit("chat 需要设置 FORGE_API_KEY。")
         providers = {
             "chat": OpenAICompatibleProvider(
-                api_key=os.environ["QTRADE_API_KEY"],
-                base_url=spec.model.base_url or os.getenv("QTRADE_BASE_URL", "https://api.openai.com/v1"),
+                api_key=os.environ["FORGE_API_KEY"],
+                base_url=spec.model.base_url or os.getenv("FORGE_BASE_URL", "https://api.openai.com/v1"),
             )
         }
 
@@ -114,7 +114,7 @@ def make_agent(spec: AgentSpec, mode: str | None = None):
 async def main(mode: str | None = None):
     spec = AgentSpec.load(Path(__file__).resolve().parents[1] / "agents/researcher/agent.yaml")
     agent = make_agent(spec, mode)
-    async with AgentRuntime.open(".qtrade/researcher", {spec.name: agent}) as rt:
+    async with AgentRuntime.open(".forge/researcher", {spec.name: agent}) as rt:
         task = await rt.tasks.create(spec.name, "请调用工具查询模拟样本 A 和 B，比较两个数值。")
         run = await rt.runs.start(task.id)
         async for event in rt.runs.stream(run.id):

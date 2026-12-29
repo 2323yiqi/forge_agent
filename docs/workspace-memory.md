@@ -81,7 +81,7 @@ versions = await rt.artifacts.list(task_id=task.id, name="report.md")
 ## 工具产出和跨任务复用
 
 ```python
-from qtrade_agent import ArtifactDraft, current_tool_context
+from forge_agent import ArtifactDraft, current_tool_context
 
 
 async def generate(arguments, operation_id):

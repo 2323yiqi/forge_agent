@@ -6,7 +6,7 @@ from decimal import Decimal
 import httpx
 import pytest
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentRuntime,
@@ -18,7 +18,7 @@ from qtrade_agent import (
     Tool,
     build_agent,
 )
-from qtrade_agent.service import create_app
+from forge_agent.service import create_app
 
 AUTH = {"Authorization": "Bearer local-test"}
 
@@ -95,7 +95,7 @@ async def test_http_lifecycle_auth_and_restart(tmp_path):
         assert metrics["runs"]["succeeded"] == metrics["attempts"]["succeeded"] == 2
         assert metrics["mean_duration_ms"] >= 0
         scrape = await client.get("http://test/metrics")
-        assert 'qtrade_runs{status="succeeded"} 2' in scrape.text
+        assert 'forge_runs{status="succeeded"} 2' in scrape.text
         assert done["id"] not in scrape.text
         assert (
             await client.get("http://test/metrics", headers={"Authorization": "bad"})
@@ -312,9 +312,9 @@ async def test_entrypoint_pause_survives_restart(tmp_path):
 async def test_console_resources_and_isolation(tmp_path):
     static = tmp_path / "static"
     static.mkdir()
-    (static / "index.html").write_text("QTrade Console")
+    (static / "index.html").write_text("Forge Console")
     async with service(tmp_path, {"lead": Agent(echo, {})}, console_dir=static) as c:
-        assert (await c.get("http://test/console/")).text == "QTrade Console"
+        assert (await c.get("http://test/console/")).text == "Forge Console"
         other = (await c.post("workspaces", json={"name": "second"})).json()["id"]
         path = f"workspaces/{other}"
         assert (await c.patch(path, json={"name": "renamed"})).json()["name"] == "renamed"
@@ -351,7 +351,7 @@ async def test_console_resources_and_isolation(tmp_path):
 
 
 async def test_console_artifact_and_reports(tmp_path):
-    from qtrade_agent import ArtifactDraft
+    from forge_agent import ArtifactDraft
 
     async def report(args, key):
         return ArtifactDraft("分析.txt", "content")

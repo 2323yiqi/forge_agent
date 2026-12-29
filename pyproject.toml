@@ -1,7 +1,7 @@
 [project]
-name = "qtrade-agent"
+name = "forge-agent"
 version = "0.8.0"
-description = "Lifecycle and LangGraph runtime for QTrade agents"
+description = "Lifecycle and LangGraph runtime for Forge agents"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.136,<1",

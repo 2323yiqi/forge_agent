@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentRuntime,
@@ -247,7 +247,7 @@ async def test_cancel_and_wait(tmp_path):
 async def test_interrupted_process_recovers_partial_evaluation(tmp_path):
     code = """
 import asyncio, os, sys
-from qtrade_agent import Agent, AgentRuntime, DatasetSpec, Decision
+from forge_agent import Agent, AgentRuntime, DatasetSpec, Decision
 
 async def crash(q, obs):
     if q=="second":

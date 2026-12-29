@@ -1,4 +1,4 @@
-"""Offline HTTP example. Set QTRADE_API_KEY before starting the server."""
+"""Offline HTTP example. Set FORGE_API_KEY before starting the server."""
 
 import json
 import os
@@ -6,7 +6,7 @@ from pathlib import Path
 
 import uvicorn
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     Agent,
     AgentSpec,
@@ -18,7 +18,7 @@ from qtrade_agent import (
     Tool,
     build_agent,
 )
-from qtrade_agent.service import create_app
+from forge_agent.service import create_app
 
 
 class OfflineLead:
@@ -47,9 +47,9 @@ async def inspect_samples(arguments, operation_id):
 
 
 def build_app():
-    key = os.environ.get("QTRADE_API_KEY")
+    key = os.environ.get("FORGE_API_KEY")
     if not key:
-        raise SystemExit("请先设置 QTRADE_API_KEY")
+        raise SystemExit("请先设置 FORGE_API_KEY")
     lead = build_agent(
         AgentSpec(
             name="lead",
@@ -62,13 +62,13 @@ def build_app():
     )
     reviewer = Agent(review, {"inspect_samples": Tool(inspect_samples, requires_approval=True)})
     return create_app(
-        Path(os.environ.get("QTRADE_DATA_DIR", ".qtrade/service")),
+        Path(os.environ.get("FORGE_DATA_DIR", ".forge/service")),
         {"lead": lead, "reviewer": reviewer},
         api_key=key,
-        console_dir=os.environ.get("QTRADE_CONSOLE_DIR"),
+        console_dir=os.environ.get("FORGE_CONSOLE_DIR"),
         prices={("offline", "demo"): ModelPrice(input_per_million="1", output_per_million="2")},
     )
 
 
 if __name__ == "__main__":
-    uvicorn.run(build_app(), host="127.0.0.1", port=int(os.environ.get("QTRADE_PORT", "8000")))
+    uvicorn.run(build_app(), host="127.0.0.1", port=int(os.environ.get("FORGE_PORT", "8000")))

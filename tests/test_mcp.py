@@ -5,7 +5,7 @@ import httpx
 import pytest
 from mcp.server.fastmcp import FastMCP
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     AgentRuntime,
     AgentSpec,

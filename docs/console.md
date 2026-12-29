@@ -1,4 +1,4 @@
-# QTrade Agent Web Console
+# Forge Agent Web Console
 
 前端位于 [console](../console)，使用 React、TypeScript、Vite、Tailwind CSS、Radix UI、TanStack Query 和 Recharts。页面使用哈希路由，刷新深层链接无需配置额外的 URL 重写规则。以下命令都从项目根目录执行。推荐 Node.js 22.12+、npm、Python 3.12+ 和 uv。
 
@@ -9,12 +9,12 @@ npm --prefix console ci
 npm --prefix console run dev
 ```
 
-在终端显示的本机地址打开页面，默认是 [127.0.0.1:5173](http://127.0.0.1:5173/)。未配置 `QTRADE_API_URL` 时，Vite 启动[演示后端](../examples/console_demo.py)，用随机端口、临时操作员令牌和临时 SQLite 目录。代理只为此演示添加凭据。请勿将开发服务器对公网开放。
+在终端显示的本机地址打开页面，默认是 [127.0.0.1:5173](http://127.0.0.1:5173/)。未配置 `FORGE_API_URL` 时，Vite 启动[演示后端](../examples/console_demo.py)，用随机端口、临时操作员令牌和临时 SQLite 目录。代理只为此演示添加凭据。请勿将开发服务器对公网开放。
 
 - 预置历史是合成的终态记录，用来展示趋势和用量。演示价格和 Token 不对应真实账单。
 - 新任务、委派、检查点、审批、文件和记忆操作通过运行时执行。离线模型给出确定的示例回复，不连接外部模型或市场数据。
 - 选择 Supervisor 创建任务，打开「实时事件」观察子任务。回到详情批准检查，在「执行树」展开 Step 查看 Attempt。拒绝后子 Run 会失败，主管仍可成功完成状态汇报。
-- 按 Ctrl+C 退出开发服务器。演示数据随临时后端退出而清除，已有的 `.qtrade/` 数据不会被导入。
+- 按 Ctrl+C 退出开发服务器。演示数据随临时后端退出而清除，已有的 `.forge/` 数据不会被导入。
 
 ## 使用持久化服务
 
@@ -23,13 +23,13 @@ npm --prefix console run dev
 ```sh
 npm --prefix console ci
 npm --prefix console run build
-export QTRADE_CONSOLE_DIR="$PWD/console/dist"
-export QTRADE_API_KEY="$(openssl rand -hex 32)"
-printf '%s' "$QTRADE_API_KEY" | pbcopy
+export FORGE_CONSOLE_DIR="$PWD/console/dist"
+export FORGE_API_KEY="$(openssl rand -hex 32)"
+printf '%s' "$FORGE_API_KEY" | pbcopy
 uv run --frozen python examples/service.py
 ```
 
-在 macOS 上，`pbcopy` 把令牌复制到剪贴板，其他平台可通过自己的凭据管理工具传递令牌。登录 [127.0.0.1:8000/console/](http://127.0.0.1:8000/console/) 时直接粘贴令牌，不加 Bearer 前缀。示例服务默认使用 `.qtrade/service`，提供 lead 和 reviewer 两个角色。接入真实模型时，将应用方绑定好的角色传入自己的 FastAPI 工厂。
+在 macOS 上，`pbcopy` 把令牌复制到剪贴板，其他平台可通过自己的凭据管理工具传递令牌。登录 [127.0.0.1:8000/console/](http://127.0.0.1:8000/console/) 时直接粘贴令牌，不加 Bearer 前缀。示例服务默认使用 `.forge/service`，提供 lead 和 reviewer 两个角色。接入真实模型时，将应用方绑定好的角色传入自己的 FastAPI 工厂。
 
 ```python
 app = create_app(directory, agents, api_key=key, console_dir="console/dist")
@@ -40,7 +40,7 @@ app = create_app(directory, agents, api_key=key, console_dir="console/dist")
 开发前端时也可连接已运行的服务。在另一个终端执行以下命令后，浏览器会要求输入服务令牌。目标地址只填写信任的服务源地址。
 
 ```sh
-QTRADE_API_URL=http://127.0.0.1:8000 npm --prefix console run dev
+FORGE_API_URL=http://127.0.0.1:8000 npm --prefix console run dev
 ```
 
 ## 功能和数据口径

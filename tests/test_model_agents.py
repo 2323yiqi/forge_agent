@@ -6,7 +6,7 @@ import httpx
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from qtrade_agent import (
+from forge_agent import (
     Action,
     AgentRuntime,
     AgentSpec,
@@ -148,9 +148,9 @@ def test_openai_compatible_config_and_auto_binding(tmp_path, monkeypatch):
     assert secret not in json.dumps(snapshot)
 
     # Fallback to default env vars when api_key_env / base_url are omitted
-    monkeypatch.delenv("QTRADE_API_KEY", raising=False)
+    monkeypatch.delenv("FORGE_API_KEY", raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", secret)
-    monkeypatch.delenv("QTRADE_BASE_URL", raising=False)
+    monkeypatch.delenv("FORGE_BASE_URL", raising=False)
     minimal = AgentSpec(
         name="minimal",
         version="1",

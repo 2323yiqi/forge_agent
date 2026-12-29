@@ -8,7 +8,7 @@
 
 ```sh
 uv sync --frozen
-export QTRADE_API_KEY="$(openssl rand -hex 32)"
+export FORGE_API_KEY="$(openssl rand -hex 32)"
 .venv/bin/python examples/service.py &
 server_pid=$!
 ```
@@ -17,17 +17,17 @@ server_pid=$!
 .venv/bin/python examples/service_client.py
 ```
 
-[服务端](../examples/service.py) 只监听本机，默认使用 8000 端口和 `.qtrade/service/`。可以通过 `QTRADE_PORT` 和 `QTRADE_DATA_DIR` 覆盖。[客户端](../examples/service_client.py) 创建 Task，启动 Run，订阅整棵执行树的事件，然后展示待审批动作。输入 `y` 会执行只读样本检查，其他输入会拒绝。主管收到子任务结果后自动汇总。拒绝审批时检查工具不会执行，子 Run 为 `failed`。示例主管仍会完成汇报，所以根 Run 可为 `succeeded`。判断复核是否通过时应读取子 Run 的状态。
+[服务端](../examples/service.py) 只监听本机，默认使用 8000 端口和 `.forge/service/`。可以通过 `FORGE_PORT` 和 `FORGE_DATA_DIR` 覆盖。[客户端](../examples/service_client.py) 创建 Task，启动 Run，订阅整棵执行树的事件，然后展示待审批动作。输入 `y` 会执行只读样本检查，其他输入会拒绝。主管收到子任务结果后自动汇总。拒绝审批时检查工具不会执行，子 Run 为 `failed`。示例主管仍会完成汇报，所以根 Run 可为 `succeeded`。判断复核是否通过时应读取子 Run 的状态。
 
 批准后应看到 3 条样本和差值 6。主管调用离线模型两次，模拟输入合计 200 Token，输出 40 Token。按示例单价估算合计 0.00028 美元。整个示例不会请求外部模型或产生实际模型费用。
 
 查看 [Swagger UI](http://127.0.0.1:8000/docs) 或用命令查询。调试结束后停止本次启动的服务。
 
 ```sh
-curl -fsS -H "Authorization: Bearer $QTRADE_API_KEY" http://127.0.0.1:8000/v1/runs
-curl -fsS -H "Authorization: Bearer $QTRADE_API_KEY" http://127.0.0.1:8000/metrics
+curl -fsS -H "Authorization: Bearer $FORGE_API_KEY" http://127.0.0.1:8000/v1/runs
+curl -fsS -H "Authorization: Bearer $FORGE_API_KEY" http://127.0.0.1:8000/metrics
 kill "$server_pid"
-unset QTRADE_API_KEY
+unset FORGE_API_KEY
 ```
 
 ## 接入已有角色
@@ -37,14 +37,14 @@ unset QTRADE_API_KEY
 ```python
 import os
 
-from qtrade_agent import Governance, ModelPrice
-from qtrade_agent.service import create_app
+from forge_agent import Governance, ModelPrice
+from forge_agent.service import create_app
 
 app = create_app(
-    ".qtrade/service",
+    ".forge/service",
     agents={"lead": lead, "reviewer": reviewer},
     entrypoints={"lead"},
-    api_key=os.environ["QTRADE_API_KEY"],
+    api_key=os.environ["FORGE_API_KEY"],
     governance=Governance(max_depth=2, max_parallel=3),
     prices={("offline", "demo"): ModelPrice(input_per_million="1", output_per_million="2")},
 )
@@ -80,7 +80,7 @@ app = create_app(
 事件默认只包含当前 Run。设置 `tree=true` 可包括查询期间新增的子孙 Run。SSE 的 `id` 是全局事件序号，`event` 是事件类型，`data` 是完整事件 JSON。历史接口按 `after` 排他性续读，支持 `limit`。SSE 同时收到 `Last-Event-ID` 和 `after` 时从较大的值之后开始。游标允许有空隙。
 
 ```sh
-curl -N -H "Authorization: Bearer $QTRADE_API_KEY" \
+curl -N -H "Authorization: Bearer $FORGE_API_KEY" \
   -H "Last-Event-ID: 12" "http://127.0.0.1:8000/v1/runs/$RUN_ID/stream?tree=true"
 ```
 

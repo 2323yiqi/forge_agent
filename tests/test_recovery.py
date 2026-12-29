@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from qtrade_agent import (
+from forge_agent import (
     Agent,
     AgentRuntime,
     AttemptReason,
@@ -20,7 +20,7 @@ from qtrade_agent import (
 CHILD = """
 import asyncio, os, sys
 from pathlib import Path
-from qtrade_agent import Agent, AgentRuntime, Tool, Action, Decision
+from forge_agent import Agent, AgentRuntime, Tool, Action, Decision
 
 root = Path(sys.argv[1])
 write = sys.argv[2] == "write"

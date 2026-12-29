@@ -3,7 +3,7 @@
 import asyncio
 from collections import Counter
 
-from qtrade_agent import Action, Agent, AgentRuntime, Decision, RunStatus, Tool, WaitingReason
+from forge_agent import Action, Agent, AgentRuntime, Decision, RunStatus, Tool, WaitingReason
 
 
 async def main():
@@ -30,7 +30,7 @@ async def main():
         return f"两条模拟报价合计 {arguments['total']}，草稿已生成。"
 
     agent = Agent(decide, {"quote": Tool(quote), "draft": Tool(draft, requires_approval=True)})
-    async with AgentRuntime.open(".qtrade/demo", {"demo": agent}) as rt:
+    async with AgentRuntime.open(".forge/demo", {"demo": agent}) as rt:
         task = await rt.tasks.create("demo", "汇总两条模拟报价并生成草稿")
         run = await rt.runs.start(task.id)
         print(f"Run {run.id}")

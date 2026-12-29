@@ -1,6 +1,6 @@
 # 多 Agent 协作
 
-用 `uv run --frozen python examples/supervisor.py` 运行[离线示例](../examples/supervisor.py)。主管同时派出分析员和质检员。分析员生成报告，质检员统计缺失值。两者返回后，主管仅把报告的 Artifact ID 交给复核员。每次运行的记录保存在 `.qtrade/supervisor/`。
+用 `uv run --frozen python examples/supervisor.py` 运行[离线示例](../examples/supervisor.py)。主管同时派出分析员和质检员。分析员生成报告，质检员统计缺失值。两者返回后，主管仅把报告的 Artifact ID 交给复核员。每次运行的记录保存在 `.forge/supervisor/`。
 
 ## 角色与委派
 
@@ -21,7 +21,7 @@ permissions:
 回调 Agent 使用相同的接口。将下列决策函数绑定为 `Agent(decide, {}, subagents=("analyst", "quality"))`。
 
 ```python
-from qtrade_agent import Action, Decision
+from forge_agent import Action, Decision
 
 
 async def decide(question, observations):
@@ -72,7 +72,7 @@ async def decide(question, observations):
 子任务遇到审批或写入对账时，父 Run 暂停在 `waiting / subagent`。同批次可有多个暂停的子任务。先查出待处理的 Run，向操作人展示每个请求。
 
 ```python
-from qtrade_agent import WaitingReason
+from forge_agent import WaitingReason
 
 root = await rt.runs.wait(root.id)
 for item in await rt.supervisor.pending(root.id):

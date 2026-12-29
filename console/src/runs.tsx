@@ -148,30 +148,47 @@ export function Tasks() {
     </>
   );
 }
-function AgentFormModal({
+export type AgentFormPreset = {
+  description?: string;
+  instructions?: string;
+  tools?: string[];
+  skills?: string[];
+};
+
+export function AgentFormModal({
   options,
   editName,
+  preset,
   close,
+  onSaved,
 }: {
   options: AgentOptions;
   editName?: string;
+  preset?: AgentFormPreset;
   close: () => void;
+  onSaved?: (name: string) => void;
 }) {
   const isEdit = Boolean(editName);
   const { act, busy } = useOp();
   const existing = useData<AgentConfig>(
     editName ? "agents/" + enc(editName) + "/config" : "",
+    0,
+    Boolean(editName),
   );
   const [initialized, setInitialized] = useState(!isEdit);
   const [name, setName] = useState(editName || "");
-  const [description, setDescription] = useState("");
-  const [instructions, setInstructions] = useState("");
+  const [description, setDescription] = useState(preset?.description || "");
+  const [instructions, setInstructions] = useState(preset?.instructions || "");
   const [modelName, setModelName] = useState(
     options.default_model || options.models[0] || "",
   );
   const [temperature, setTemperature] = useState("0.3");
-  const [selectedTools, setSelectedTools] = useState<string[]>([]);
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
+  const [selectedTools, setSelectedTools] = useState<string[]>(
+    preset?.tools ? [...preset.tools] : [],
+  );
+  const [selectedSkills, setSelectedSkills] = useState<string[]>(
+    preset?.skills ? [...preset.skills] : [],
+  );
 
   useEffect(() => {
     if (isEdit && existing.data && !initialized) {
@@ -199,12 +216,55 @@ function AgentFormModal({
       list.includes(item) ? list.filter((x) => x !== item) : [...list, item],
     );
 
+  const skillMeta = new Map(
+    (options.skill_details ?? []).map((s) => [s.name, s]),
+  );
+  const availableToolSet = new Set(options.tools.map((t) => t.name));
+
+  const toggleSkill = (skillName: string) => {
+    if (selectedSkills.includes(skillName)) {
+      setSelectedSkills(selectedSkills.filter((x) => x !== skillName));
+      return;
+    }
+    setSelectedSkills([...selectedSkills, skillName]);
+    const req = skillMeta.get(skillName)?.requires_tools ?? [];
+    if (req.length) {
+      const additions = req.filter(
+        (t) => availableToolSet.has(t) && !selectedTools.includes(t),
+      );
+      if (additions.length) {
+        setSelectedTools([...selectedTools, ...additions]);
+      }
+    }
+  };
+
+  const toolGroup = (source?: string) => {
+    if (source && source.startsWith("mcp:")) {
+      const server = source.split(":")[1] || "mcp";
+      return "MCP · " + server;
+    }
+    return "内置工具";
+  };
+
+  const groupedTools = options.tools.reduce<Record<string, typeof options.tools>>(
+    (acc, t) => {
+      const g = toolGroup(t.source);
+      (acc[g] ||= []).push(t);
+      return acc;
+    },
+    {},
+  );
+
   const validName = /^[a-zA-Z0-9_-]{1,64}$/.test(name.trim());
   const canSubmit =
     initialized && validName && instructions.trim().length > 0 && !busy;
 
   return (
-    <Modal title={isEdit ? "编辑数字员工 · " + editName : "新建数字员工"} close={close}>
+    <Modal
+      wide
+      title={isEdit ? "编辑数字员工 · " + editName : "新建数字员工"}
+      close={close}
+    >
       {isEdit && !initialized ? (
         <p className="muted">正在加载角色配置...</p>
       ) : (
@@ -235,12 +295,12 @@ function AgentFormModal({
                 模型（共用后端 {options.default_provider || "openai"} 凭据）
               </span>
               <input
-                list="qtrade-model-choices"
+                list="forge-model-choices"
                 value={modelName}
                 onChange={(e) => setModelName(e.target.value)}
                 placeholder="例如 deepseek-chat"
               />
-              <datalist id="qtrade-model-choices">
+              <datalist id="forge-model-choices">
                 {options.models.map((m) => (
                   <option key={m} value={m} />
                 ))}
@@ -267,41 +327,61 @@ function AgentFormModal({
               placeholder="描述该数字员工的职责边界、核查步骤、输出格式与注意事项..."
             />
           </label>
-          {options.tools.length > 0 && (
+          {options.skills.length > 0 && (
             <div className="stack gap-1">
-              <span className="tiny">允许调用的工具</span>
-              <div className="stack gap-1 max-h-36 overflow-y-auto panel pad">
-                {options.tools.map((t) => (
-                  <label className="row gap-2 cursor-pointer" key={t.name}>
-                    <input
-                      type="checkbox"
-                      checked={selectedTools.includes(t.name)}
-                      onChange={() =>
-                        toggle(selectedTools, setSelectedTools, t.name)
-                      }
-                    />
-                    <code>{t.name}</code>
-                    <span className="muted tiny truncate">{t.description}</span>
-                  </label>
-                ))}
+              <span className="tiny">
+                挂载岗位技能 (Skills · 勾选后自动补选依赖工具)
+              </span>
+              <div className="stack gap-1.5 max-h-36 overflow-y-auto panel pad">
+                {options.skills.map((s) => {
+                  const detail = skillMeta.get(s);
+                  return (
+                    <label className="row gap-2 cursor-pointer" key={s}>
+                      <input
+                        type="checkbox"
+                        checked={selectedSkills.includes(s)}
+                        onChange={() => toggleSkill(s)}
+                      />
+                      <code>{s}</code>
+                      {detail?.description && (
+                        <span className="muted tiny truncate">
+                          {detail.description}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
               </div>
             </div>
           )}
-          {options.skills.length > 0 && (
+          {options.tools.length > 0 && (
             <div className="stack gap-1">
-              <span className="tiny">挂载岗位技能 (Skills)</span>
-              <div className="row gap-3 flex-wrap">
-                {options.skills.map((s) => (
-                  <label className="row gap-1 cursor-pointer" key={s}>
-                    <input
-                      type="checkbox"
-                      checked={selectedSkills.includes(s)}
-                      onChange={() =>
-                        toggle(selectedSkills, setSelectedSkills, s)
-                      }
-                    />
-                    <code>{s}</code>
-                  </label>
+              <span className="tiny">
+                允许调用的工具（已选 {selectedTools.length} 项）
+              </span>
+              <div className="stack gap-2.5 max-h-48 overflow-y-auto panel pad">
+                {Object.entries(groupedTools).map(([group, list]) => (
+                  <div className="stack gap-1" key={group}>
+                    <span className="tiny font-medium">{group}</span>
+                    {list.map((t) => (
+                      <label className="row gap-2 cursor-pointer" key={t.name}>
+                        <input
+                          type="checkbox"
+                          checked={selectedTools.includes(t.name)}
+                          onChange={() =>
+                            toggle(selectedTools, setSelectedTools, t.name)
+                          }
+                        />
+                        <code>{t.name}</code>
+                        {(t.write || t.requires_approval) && (
+                          <span className="badge badge-warn">需审批</span>
+                        )}
+                        <span className="muted tiny truncate">
+                          {t.description}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
                 ))}
               </div>
             </div>
@@ -322,14 +402,16 @@ function AgentFormModal({
                     tools: selectedTools,
                     skills: selectedSkills,
                   };
+                  const savedName = isEdit && editName ? editName : name.trim();
                   if (isEdit && editName) {
                     await api("agents/" + enc(editName), "PUT", payload);
                   } else {
                     await api("agents", "POST", {
-                      name: name.trim(),
+                      name: savedName,
                       ...payload,
                     });
                   }
+                  onSaved?.(savedName);
                   close();
                 })
               }
@@ -359,6 +441,9 @@ export function Agents({ id }: { id: string }) {
           {agents.length} 个角色 · {agents.filter((a) => a.can_start).length}{" "}
           个可用入口
         </span>
+        <Button size="sm" onClick={() => go("marketplace")}>
+          能力市场
+        </Button>
         {options?.enabled && (
           <Button
             size="sm"

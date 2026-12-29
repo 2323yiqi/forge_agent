@@ -20,6 +20,7 @@ import {
   Search,
   Send,
   SquareActivity,
+  Store,
   X,
   LogOut,
   Server,
@@ -49,6 +50,7 @@ import { Button, Modal, Select, Empty, IconButton, Role } from "./ui";
 import { Evaluations } from "./evaluations";
 import { OverviewPage } from "./overview";
 import { Tasks, Agents, Approvals, Detail, Events, Usage } from "./runs";
+import { Marketplace } from "./marketplace";
 import { WorkspacePage, Artifacts, Memory, Chat } from "./resources";
 
 const client = new QueryClient({
@@ -63,6 +65,7 @@ const nav = [
       ["overview", "运行概览", LayoutDashboard],
       ["chat", "对话工作台", MessageSquareText],
       ["agents", "Agent 管理", Boxes],
+      ["marketplace", "能力市场", Store],
       ["tasks", "任务中心", ListChecks],
       ["approvals", "审批中心", CheckCheck],
     ],
@@ -94,7 +97,7 @@ function Logo() {
         />
         <path d="M19 16 37 28 37 35 19 23Z" fill="currentColor" />
       </svg>
-      QTrade<span>Agent</span>
+      Forge<span>Agent</span>
     </div>
   );
 }
@@ -274,7 +277,7 @@ function Login({ connect }: { connect: () => void }) {
             required
             autoComplete="off"
             onChange={(e) => set(e.target.value)}
-            placeholder="QTRADE_API_KEY"
+            placeholder="FORGE_API_KEY"
           />
         </label>
         {error && <p className="negative">{error}</p>}
@@ -344,6 +347,8 @@ function Shell() {
         return <Approvals />;
       case "agents":
         return <Agents id={id} />;
+      case "marketplace":
+        return <Marketplace />;
       case "run":
         return <Detail id={id} />;
       case "evaluations":
@@ -389,7 +394,7 @@ function Shell() {
           />
         )}
         <aside>
-          <a href="#overview" aria-label="QTrade">
+          <a href="#overview" aria-label="Forge">
             <Logo />
           </a>
           <div className="space">
@@ -493,7 +498,7 @@ function Shell() {
             </IconButton>
             <span className="divider" />
             <span className="avatar" title={demo ? "演示操作员" : "操作员"}>
-              QT
+              FG
             </span>
           </header>
           <main key={wid + route}>

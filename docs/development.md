@@ -16,10 +16,10 @@ uv run --frozen python examples/demo.py
 | 目标 | 对照的文件 | 重点检查 |
 | --- | --- | --- |
 | 创建角色 | [研究员配置](../agents/researcher/agent.yaml)、[角色指令](../agents/researcher/instructions.md)、[应用装配](../examples/researcher.py) | YAML 中的 `instructions` 相对角色目录解析。应用要显式加载、绑定并注册角色 |
-| 接入模型 | [ModelProvider](../src/qtrade_agent/models/base.py)、[OfflineProvider](../examples/researcher.py) | 实现异步 `generate`，再用 `providers` 注入。先用固定回答验证工具调用和上下文 |
+| 接入模型 | [ModelProvider](../src/forge_agent/models/base.py)、[OfflineProvider](../examples/researcher.py) | 实现异步 `generate`，再用 `providers` 注入。先用固定回答验证工具调用和上下文 |
 | 增加工具或技能 | [分析员角色](../agents/analyst/agent.yaml)、[技能包](../skills/sample-comparison/SKILL.md)、[工具装配](../examples/capabilities.py) | 核对应用注册名、角色授权列表、技能工具依赖。MCP 连接要覆盖整个 Runtime 生命周期 |
-| 让角色协作 | [主管示例](../examples/supervisor.py)、[治理策略](../src/qtrade_agent/governance/policy.py) | 把下属注册名列入 `subagents`，检查子任务状态和需要转交的产物 |
-| 在服务中开放角色 | [示例服务](../examples/service.py)、[应用工厂](../src/qtrade_agent/service/app.py) | 将角色加入服务的 `agents` 映射，核对 `entrypoints`。前端独立演示使用[另一组角色](../examples/console_demo.py) |
+| 让角色协作 | [主管示例](../examples/supervisor.py)、[治理策略](../src/forge_agent/governance/policy.py) | 把下属注册名列入 `subagents`，检查子任务状态和需要转交的产物 |
+| 在服务中开放角色 | [示例服务](../examples/service.py)、[应用工厂](../src/forge_agent/service/app.py) | 将角色加入服务的 `agents` 映射，核对 `entrypoints`。前端独立演示使用[另一组角色](../examples/console_demo.py) |
 | 修改控制台 | [页面入口](../console/src/main.tsx)、[请求封装](../console/src/api.tsx)、[运行详情](../console/src/runs.tsx) | 对照 [HTTP 接口](service.md)，验证登录、审批、断线续读和页面刷新 |
 
 ## 给 Agent 接入一个只读工具
@@ -32,7 +32,7 @@ uv run --frozen python examples/demo.py
 import pytest
 from pydantic import BaseModel
 
-from qtrade_agent import Action, Agent, AgentRuntime, Decision, RunStatus, Tool
+from forge_agent import Action, Agent, AgentRuntime, Decision, RunStatus, Tool
 
 
 class Pair(BaseModel):
@@ -89,7 +89,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from examples.console_demo import roles
-from qtrade_agent import AgentRuntime, DatasetSpec
+from forge_agent import AgentRuntime, DatasetSpec
 
 
 async def compare(directory):
@@ -111,7 +111,7 @@ PY
 
 预期第一行是 `3 2`，第二行是 `['signature'] False`。两者都能回答均值和差值，但第三个用例要求回答包含「Researcher 已收到任务」。Analyst 使用自己的名字回复，因此这项检查失败。这个例子也说明，比较不同角色时要先确认用例中的身份要求是否适用。
 
-[评分逻辑](../src/qtrade_agent/evaluation/scoring.py)区分执行异常和断言失败。评测完成后，只有通过率达到设定值、没有执行异常且相对基线没有退步的用例，`gate_passed` 才为真。基线必须已完成并使用同一个数据集版本。评测会拒绝声明为外部写入或需要审批的动作，请使用可信的只读工具。
+[评分逻辑](../src/forge_agent/evaluation/scoring.py)区分执行异常和断言失败。评测完成后，只有通过率达到设定值、没有执行异常且相对基线没有退步的用例，`gate_passed` 才为真。基线必须已完成并使用同一个数据集版本。评测会拒绝声明为外部写入或需要审批的动作，请使用可信的只读工具。
 
 ## 如何验证改动
 
@@ -147,6 +147,6 @@ uv build
 | `failed` | 查看 `run.error` 和 `rt.observability.trace(run.id)`，定位失败的步骤和尝试。修正问题并确认可以重新执行后，对普通根任务调用 `await rt.tasks.rerun(run.task_id)` |
 | `Runtime directory already in use` | 检查是否另有脚本或服务占用目录。关闭原实例或换用独立目录，HTTP 服务每个目录只启动一个 worker |
 | `Restore the saved agent version and settings before continuing` | 比对 `run.config_snapshot` 和当前角色、可达子角色、工具、技能、治理策略及 Settings。恢复原配置后继续，后续修改实现时同步更新角色版本 |
-| 离线示例成功，在线调用失败 | 先确认启动参数。使用 Codex 时检查登录和 YAML 中的模型名，使用 `--live` 时检查模型环境变量。注意模型密钥与本地 HTTP 服务令牌共用变量名 `QTRADE_API_KEY`，请分开使用。见[模型指南](model-agents.md) |
+| 离线示例成功，在线调用失败 | 先确认启动参数。使用 Codex 时检查登录和 YAML 中的模型名，使用 `--live` 时检查模型环境变量。注意模型密钥与本地 HTTP 服务令牌共用变量名 `FORGE_API_KEY`，请分开使用。见[模型指南](model-agents.md) |
 
 反馈问题时可提供运行命令、角色版本、Run ID、失败的步骤和经过脱敏的错误信息。输入、工具参数、审批载荷及 SQLite 文件可能包含业务数据，分享前请检查内容。
